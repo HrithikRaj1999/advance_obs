@@ -200,9 +200,42 @@ def obs_running():
 
 def plugin_installed(name, obs_exe):
     obs_dir = os.path.dirname(os.path.dirname(os.path.dirname(obs_exe))) if obs_exe else ""
-    places = [os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "obs-studio", "plugins", name),
+    places = [os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "obs-studio", "plugins", name,
+                           "bin", "64bit", name + ".dll"),
               os.path.join(obs_dir, "obs-plugins", "64bit", name + ".dll")]
-    return any(os.path.exists(p) for p in places)
+    return any(os.path.isfile(p) for p in places)
+
+
+def install_plugin_zip(name, obs_exe):
+    """Offline plugin install: a '<name>*.zip' in Prerequisites\\ is unpacked into ProgramData\\obs-studio."""
+    import zipfile
+    zips = sorted(glob.glob(os.path.join(HERE, "Prerequisites", name + "*.zip")))
+    if not zips:
+        return False
+    base = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "obs-studio")
+    try:
+        with zipfile.ZipFile(zips[-1]) as z:
+            members = z.namelist()
+            # two zip layouts: "plugins/<name>/..." or "<name>/..."
+            dest = base if members and members[0].startswith("plugins/") else os.path.join(base, "plugins")
+            root = os.path.realpath(dest)
+            for m in members:
+                if not os.path.realpath(os.path.join(dest, m)).startswith(root + os.sep):
+                    raise ValueError("unsafe path in zip: " + m)
+            os.makedirs(dest, exist_ok=True)
+            z.extractall(dest)
+        # some zips are flat (plugins/<name>/<name>.dll): OBS loads plugins/<name>/bin/64bit/<name>.dll
+        pdir = os.path.join(base, "plugins", name)
+        b64 = os.path.join(pdir, "bin", "64bit")
+        for ext in (".dll", ".pdb"):
+            flat = os.path.join(pdir, name + ext)
+            if os.path.isfile(flat):
+                os.makedirs(b64, exist_ok=True)
+                os.replace(flat, os.path.join(b64, name + ext))
+    except (OSError, ValueError, zipfile.BadZipFile) as e:
+        warn("could not install %s from %s: %s" % (name, os.path.basename(zips[-1]), e))
+        return False
+    return plugin_installed(name, obs_exe)
 
 
 def find_pythonw():
@@ -450,6 +483,8 @@ def main():
     for name, need in (("source-record", "clean gameplay recording"), ("aitum-multistream", "Kick next to YouTube")):
         if plugin_installed(name, obs_exe):
             ok("plugin %s" % name)
+        elif install_plugin_zip(name, obs_exe):
+            ok("plugin %s installed from the Prerequisites folder" % name)
         else:
             warn("plugin %s is missing (needed for %s). Install it: %s" % (name, need, PLUGIN_PAGES[name]))
             problems += name == "source-record"
@@ -471,7 +506,13 @@ def main():
     for i, k in enumerate(ORDER, 1):
         say("   %d = %-9s %s" % (i, SETUPS[k]["title"], SETUPS[k]["what"]))
     say("   One main PC for PS5 + PC games = 2,3     The stream laptop of a 2-PC setup = 1")
-    pick = a.setups or ask("   Which setups on THIS PC?", "2,3", auto)
+    old = {}   # answers from the last install (settings.json) are the defaults
+    if os.path.isfile(SETTINGS):
+        try:
+            old = json.load(open(SETTINGS, encoding="utf-8-sig"))
+        except ValueError:
+            old = {}
+    pick = a.setups or ask("   Which setups on THIS PC?", old.get("setups") or "2,3", auto)
     chosen = []
     for p in re.split(r"[,\s]+", pick.strip().lower()):
         k = {"1": "god", "2": "ps5", "3": "pc"}.get(p, p)
@@ -483,20 +524,20 @@ def main():
     chosen.sort(key=ORDER.index)
 
     drive = "D:\\" if os.path.isdir("D:\\") else os.path.join(os.path.expanduser("~"), "Videos") + "\\"
-    rec_dir = os.path.abspath(a.rec_dir or ask("   Folder for OBS recordings (camera + mic)", drive + "Recordings", auto))
-    clean_dir = os.path.abspath(a.clean_dir or ask("   Folder for clean gameplay (no cam/mic)", drive + "Clean_Gameplay", auto))
+
+    def remembered(key, fallback):   # a folder from settings.json, if its drive exists on this PC
+        v = old.get(key) or ""
+        return v if v and os.path.isdir(os.path.splitdrive(v)[0] + "\\") else fallback
+    rec_dir = os.path.abspath(a.rec_dir or ask("   Folder for OBS recordings (camera + mic)",
+                                               remembered("rec_dir", drive + "Recordings"), auto))
+    clean_dir = os.path.abspath(a.clean_dir or ask("   Folder for clean gameplay (no cam/mic)",
+                                                   remembered("clean_dir", drive + "Clean_Gameplay"), auto))
     for d in (rec_dir, clean_dir):
         try:
             os.makedirs(d, exist_ok=True)
         except OSError as e:
             warn("could not create %s: %s" % (d, e))
 
-    old = {}
-    if os.path.isfile(SETTINGS):
-        try:
-            old = json.load(open(SETTINGS, encoding="utf-8-sig"))
-        except ValueError:
-            old = {}
     brand = a.brand or ask("   Your channel name (shown on the popups)", old.get("brand") or "ADVANCE OBS", auto)
     youtube = a.youtube if a.youtube is not None else ask(
         "   Your YouTube channel (@handle or UC... id, Enter = skip)", old.get("youtube_channel") or "-", auto)
@@ -644,7 +685,9 @@ def main():
     ok("End Stream dock added; OBS opens with '%s'" % st["title"])
 
     # settings.json for the scripts
-    write_text(SETTINGS, json.dumps({"brand": brand, "youtube_channel": youtube, "python": pythonw}, indent=2) + "\n")
+    write_text(SETTINGS, json.dumps({"brand": brand, "youtube_channel": youtube, "python": pythonw,
+                                     "setups": ",".join(str(ORDER.index(k) + 1) for k in chosen),
+                                     "rec_dir": rec_dir, "clean_dir": clean_dir}, indent=2) + "\n")
     ok("settings.json (channel name, YouTube channel, Python)")
 
     # desktop shortcuts: one icon per setup
@@ -665,7 +708,10 @@ def main():
     say("   a) Open OBS with a desktop icon 'OBS - <setup>'.")
     say("   b) Settings > Stream > Connect Account (YouTube).   (once per setup)")
     say("   c) Kick: Docks > Aitum Multistream > Kick (gear) > paste your Kick stream key.")
-    say("   d) Kick/Twitch title sync (optional): Kick-Sync\\Setup-Kick-Sync.bat (see README).")
+    if os.path.isfile(os.path.join(HERE, "Kick-Sync", "kick_tokens.json")):
+        say("   d) Kick title sync: already connected (login files are in Kick-Sync).")
+    else:
+        say("   d) Kick/Twitch title sync (optional): Kick-Sync\\Setup-Kick-Sync.bat (see README).")
     if needs_card:
         say("   e) PS5: Settings > System > HDMI: HDCP OFF, Video Output 1080p, HDR off, RGB Range Full.")
         say("      No picture? Double-click 'Capture Card' in OBS and pick your card + its audio.")

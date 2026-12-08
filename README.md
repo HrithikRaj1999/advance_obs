@@ -43,6 +43,10 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
 
 The installer checks all of these and tells you what's missing. It downloads nothing.
 
+**Offline plugins:** put the two plugin zips (Windows "ProgramData" zips from the links above) in a folder named `Prerequisites` next to `Install.bat`. The installer then installs them for you.
+
+**Quick install of the programs** (PowerShell, one at a time): `winget install OBSProject.OBSStudio`, `winget install Python.Python.3.12`, `winget install Gyan.FFmpeg`.
+
 ---
 
 ## Install

@@ -21,3 +21,6 @@ Stream-Sync/latest_thumbnail.jpg
 __pycache__/
 *.before_*
 *.bak
+
+# plugin zips for an offline install (get them from the links in the README)
+Prerequisites/
