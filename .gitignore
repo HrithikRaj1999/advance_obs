@@ -24,3 +24,8 @@ __pycache__/
 
 # plugin zips for an offline install (get them from the links in the README)
 Prerequisites/
+
+# personal hand-over notes for my own PCs
+CLAUDE.md
+MAIN-PC-STEPS.md
+START-HERE.txt
