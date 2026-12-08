@@ -1,0 +1,200 @@
+# Advance OBS
+
+A one-click OBS Studio setup for streamers on Windows. It sends one stream to **YouTube + Kick at the same time**, plays an **Intro and Outro by itself**, and can save a **clean gameplay copy** (game picture + game sound only, no camera, mic or overlays) while you stream or record.
+
+It comes as **3 setups that share the same scripts and features**. Install one, two or all three:
+
+| # | Setup | Use it when |
+|---|-------|-------------|
+| 1 | **God Mode** (2 PCs) | One PC plays at full speed (e.g. 4K 120 Hz) and a second PC/laptop does all the streaming and recording through a capture card. |
+| 2 | **PS5** | PS5 → capture card → your PC. |
+| 3 | **PC Game** | You play on the same PC that streams (Game Capture, no capture card). |
+
+One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup with its desktop icon.
+
+---
+
+## What you get
+
+- **Start Streaming** → the stream opens on your Intro video → switches to the game by itself → **YouTube + Kick** go live together, sharing one video encode.
+- A window asks **"Record clean gameplay too?"** (no answer in 30 s = yes). The clean file is game picture + game sound only, made by its own encoder (Intel Quick Sync when your PC has it) so the stream is not slowed.
+- **Start Recording** → a window asks **"Camera + mic or pure gameplay?"** (no answer in 20 s = pure gameplay).
+  - Camera + mic = the normal OBS recording (game + cam + mic + overlays).
+  - Pure gameplay = only the clean file is kept. If the clean file can't start (no picture), the camera recording carries on, so nothing is lost.
+- **Ctrl + Alt + O** (or the **End Stream** dock button) → the Outro plays → stream and recording stop by themselves, on every platform.
+- Stopped a recording by hand before the Outro? A copy with the Outro added is saved next to it (needs ffmpeg).
+- **Title sync** (optional): your live YouTube title + #hashtags are copied to Kick (and Twitch).
+- Lag protection: Dynamic Bitrate, auto-reconnect (25 tries), and one shared encode for all platforms.
+- Layout: game full screen, camera in the bottom-right corner (full 16:9 picture, no crop, no filters), your socials banner just above it. Scenes: **Intro, Game, Break, Outro**.
+
+---
+
+## Prerequisites
+
+| Needed | Why | Get it |
+|--------|-----|--------|
+| Windows 10 / 11 | | |
+| **OBS Studio 30+** (tested on 33.0.3) | the app | https://obsproject.com — open it once, skip the wizard, close it |
+| **Python 3.9+** | the popups, title sync, installer | https://www.python.org/downloads/ — tick **"Add python.exe to PATH"** (tkinter is included) |
+| **Source Record** plugin | clean gameplay files | https://obsproject.com/forum/resources/source-record.1285/ |
+| **Aitum Multistream** plugin | Kick next to YouTube | https://obsproject.com/forum/resources/aitum-multistream.1991/ |
+| ffmpeg (optional) | adds the Outro to recordings you stop by hand | `winget install Gyan.FFmpeg` |
+| A capture card (setups 1 + 2) | PS5 / gaming PC picture | any UVC card, e.g. a USB 3.0 MS2130 card or an Elgato 4K X |
+
+The installer checks all of these and tells you what's missing. It downloads nothing.
+
+---
+
+## Install
+
+1. Download this repo (green **Code** button → *Download ZIP*) and unzip it somewhere it can stay, e.g. `C:\advance_obs`. If you move the folder later, run the installer again.
+2. Plug in your capture card and webcam (so they're found automatically).
+3. **Close OBS**, then double-click **`Install.bat`** and answer the questions. Press Enter to keep a default:
+   - which setups (`1` God Mode, `2` PS5, `3` PC Game, e.g. `2,3`)
+   - folder for OBS recordings, folder for clean gameplay
+   - your channel name (shown on the popups) and YouTube channel (`@handle`, for title sync)
+4. Last steps, once per setup:
+   1. Open OBS with a desktop icon **"OBS - PS5"** / **"OBS - PC Game"** / **"OBS - God Mode"**.
+   2. *Settings → Stream → Connect Account* (YouTube).
+   3. *Docks → Aitum Multistream →* Kick (gear) → paste your **Kick stream key**.
+
+The installer backs up every OBS file it changes to `%APPDATA%\obs-studio\advance_obs_backups\<date>`. Run it again any time (new PC, moved folder, new capture card): your YouTube login is kept.
+
+Options for advanced use: `Install.bat --setups 2,3 --rec-dir D:\YT --clean-dir D:\Clean_Gameplay --capture "USB3 Video" --webcam "Logi C270 HD WebCam" --yes` (see the top of `install.py`).
+
+### Your own branding
+
+Drop your files here (same names), then run `Install.bat` again:
+
+| File | Used for |
+|------|----------|
+| `Intro-Outro\<anything>Intro<anything>.mp4` | Intro video (if missing, a simple card with your channel name is made with ffmpeg) |
+| `Intro-Outro\<anything>Outro<anything>.mp4` | Outro video |
+| `Overlays\socials.png` | the banner above the camera (460 x 56 px) |
+| `Break-Screens\Break_BRB.png` | the Break scene (1920 x 1080) |
+
+These files are in `.gitignore`, so your branding never gets uploaded by mistake.
+
+---
+
+## Wiring
+
+### 1 · God Mode (2 PCs: gaming PC at 4K120, stream PC at 1080p60)
+
+```mermaid
+flowchart LR
+  G[Gaming PC<br/>GPU DisplayPort / HDMI 2.1] -->|HDMI 2.1| X[Passthrough capture card<br/>e.g. Elgato 4K X<br/>or HDMI 2.1 splitter]
+  X -->|passthrough 4K120| M[Your monitor]
+  X -->|USB 3| S[Stream PC / laptop<br/>OBS: God Mode]
+  S -->|LAN cable| R[Router] --> YT[YouTube + Kick]
+```
+
+You play at full speed with no Windows "Duplicate" screen. The stream PC gets a 1080p60 copy.
+
+### 2 · PS5 → PC
+
+```mermaid
+flowchart LR
+  P[PS5] -->|HDMI| C[Capture card IN]
+  C -->|HDMI OUT passthrough| T[TV / monitor]
+  C -->|USB 3, straight into the PC| PC[PC · OBS: PS5]
+  PC --> YT[YouTube + Kick]
+```
+
+PS5: *Settings → System → HDMI*: **HDCP off**, Video Output **1080p**, **HDR off**, RGB Range **Full**.
+
+### 3 · PC Game (same PC)
+
+```mermaid
+flowchart LR
+  Game[Game on this PC] -->|Game Capture| OBS[OBS: PC Game]
+  Cam[Webcam] --> OBS
+  OBS --> YT[YouTube + Kick]
+  OBS -.->|clean file| Clean[(Clean_Gameplay)]
+```
+
+The game's sound comes from Game Capture, so the clean file has it too. Desktop Audio starts muted, so the game isn't heard twice. Unmute it if you want Discord or music on stream.
+
+---
+
+## How it flows
+
+### Streaming
+
+```mermaid
+flowchart TD
+  A[Start Streaming] --> B[Cut to Intro video]
+  A --> C[YouTube live + Kick live<br/>one shared encode]
+  A --> D{Record clean gameplay too?<br/>30 s, default yes}
+  D -->|yes| E[Clean file starts<br/>its own encoder]
+  D -->|stream only| F[nothing recorded]
+  B --> G[Intro ends: Game scene]
+  G --> H[Ctrl+Alt+O / End Stream dock]
+  H --> I[Outro plays]
+  I --> J[Everything stops by itself<br/>YouTube, Kick, clean file]
+  C -.-> K[Title sync: YouTube title + tags to Kick]
+```
+
+### Recording
+
+```mermaid
+flowchart TD
+  R[Start Recording] --> Q{Camera + mic or pure gameplay?<br/>20 s, default pure}
+  Q -->|Camera + mic| CM[OBS recording: game + cam + mic + overlays]
+  Q -->|Pure gameplay| PG[Only the clean file runs<br/>the paused camera copy is deleted at Stop]
+  PG -->|no picture from the game source| FB[Camera recording resumes<br/>nothing is lost]
+```
+
+### Why it doesn't lag
+
+- **One encode for every platform.** Kick reuses YouTube's video encode, so adding a platform costs almost nothing.
+- **The clean file uses a different chip.** It goes to Intel Quick Sync when the PC has an Intel GPU, leaving the main GPU for the game and the stream.
+- **Dynamic Bitrate + reconnect.** On a bad network moment the bitrate dips instead of dropping frames, and the stream reconnects by itself.
+- Use a **LAN cable** for the stream PC. Plug the capture card **straight into a USB 3 port** (no hub).
+
+---
+
+## Kick / Twitch title sync (optional)
+
+1. Create an app: Kick (kick.com → Settings → Developer) or Twitch (dev.twitch.tv/console/apps). Redirect URL: `http://localhost:53682/callback`.
+2. Copy `Kick-Sync\kick_app.example.json` to `kick_app.json` and paste your Client ID + Client Secret (Twitch: same in `Twitch-Sync`).
+3. Double-click `Kick-Sync\Setup-Kick-Sync.bat`, then click **Allow** in the browser.
+4. Set the Kick category in OBS: *Tools → Scripts → intro_outro_controls.lua → "Game / category"*.
+
+`settings.json` → `youtube_channel` tells it which YouTube channel's live title to copy.
+
+---
+
+## Folder
+
+```
+Install.bat / install.py      the installer
+settings.json                 made by the installer: channel name, YouTube channel, Python path
+obs-templates/                profile + scene collection templates (no keys, no logins)
+Intro-Outro/
+  auto_intro_outro.lua        watcher: Intro ends -> game, Outro ends -> stop everything
+  intro_outro_controls.lua    Start/Stop events, Kick start/stop, the two questions, Ctrl+Alt+O
+  ask_clean_record.py         the two popup windows (talks to OBS over its WebSocket)
+  end_stream_dock.template.html   the End Stream dock (the installer fills in your WebSocket password)
+  Add-Intro-Outro.bat/.ps1    drag any video on it: adds your intro + outro
+Kick-Sync/ Twitch-Sync/ Stream-Sync/   title sync
+Overlays/ Break-Screens/      your graphics
+```
+
+---
+
+## Troubleshooting
+
+| Problem | Fix |
+|---------|-----|
+| Capture card / webcam is black | Double-click the source in OBS → pick your device. For the card, also set *Audio Output Mode* / custom audio device to its audio. Or plug it in and run `Install.bat` again. |
+| PS5 picture black | HDCP off on the PS5 (see above). |
+| No popup after Start Streaming | *Tools → Scripts* → both `.lua` files loaded? Is `settings.json` → `python` your `pythonw.exe`? Log: `Intro-Outro\ask_clean_record.log`. |
+| "No source has a Clean Recording filter" | The Source Record plugin is missing. Install it and run `Install.bat` again. |
+| Clean file not created with NVENC | Source Record lists NVENC as a known issue. Double-click the game source → *Filters → Clean Recording* → Encoder: **x264** (strong CPU) or **QSV** (Intel iGPU, enable it in the BIOS). |
+| Kick doesn't go live | Paste the Kick key in the Aitum Multistream dock. In *Tools → Scripts* check that **Kick** is ticked under *Go live on*. |
+| Game heard twice (PC Game) | Keep Desktop Audio muted, or untick *Capture Audio* on Game Capture. |
+
+## Privacy
+
+Never in this repo: stream keys, YouTube login tokens, the WebSocket password, Kick/Twitch app secrets and tokens, your videos and graphics (see `.gitignore`). The installer writes the password and keys only to your PC.

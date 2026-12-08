@@ -1,0 +1,23 @@
+# made by the installer / personal to each PC
+settings.json
+Intro-Outro/end_stream_dock.html
+
+# your own branded files (put yours in the same place)
+Intro-Outro/*.mp4
+Overlays/socials.png
+Break-Screens/*.png
+
+# secrets: app ids, login tokens
+Kick-Sync/kick_app.json
+Kick-Sync/kick_tokens.json
+Twitch-Sync/twitch_app.json
+Twitch-Sync/twitch_tokens.json
+
+# logs, caches, outputs
+*.log
+*_cache.json
+Stream-Sync/latest_broadcast.json
+Stream-Sync/latest_thumbnail.jpg
+__pycache__/
+*.before_*
+*.bak
