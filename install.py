@@ -24,7 +24,7 @@ Run Install.bat (it starts this file). Options, all optional:
   --obs-config DIR        write to another OBS config folder (testing)
 Only the Python standard library is used. Nothing is downloaded.
 """
-import argparse, datetime, glob, json, os, re, secrets, shutil, subprocess, sys, urllib.parse, uuid
+import argparse, base64, datetime, glob, json, os, re, secrets, shutil, struct, subprocess, sys, urllib.parse, uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TPL = os.path.join(HERE, "obs-templates")
@@ -453,6 +453,69 @@ def build_profile(setup, rec_dir, stream_kind):
     return ini, s_set, r_set, svc
 
 
+# Docks OBS adds by itself after YouTube "Connect Account" that the Live Chat dock replaces:
+# the "YouTube Live Control Panel" and OBS's own YouTube chat. Hidden (not deleted): Docks menu shows them again.
+HIDE_DOCKS = {"youtubeLiveControlPanel", "ytChat"}
+
+
+def hide_docks(state_b64, names):
+    """OBS keeps its dock layout as a Qt QMainWindow::saveState blob (base64, user.ini DockState).
+    Untick 'visible' for the named docks. Returns (new base64, names hidden); anything unfamiliar -> unchanged."""
+    try:
+        b = bytearray(base64.b64decode(state_b64))
+        p = [8]                                    # skip version marker + version
+        hidden = []
+
+        def u8():
+            p[0] += 1
+            return b[p[0] - 1]
+
+        def i32():
+            p[0] += 4
+            return struct.unpack_from(">i", b, p[0] - 4)[0]
+
+        def qstr():
+            n = struct.unpack_from(">I", b, p[0])[0]
+            p[0] += 4
+            if n == 0xFFFFFFFF:
+                return None
+            p[0] += n
+            return bytes(b[p[0] - n:p[0]]).decode("utf-16-be")
+
+        def area_info():
+            m = u8()
+            if m == 0xFA:                          # tabbed group: index of the current tab
+                i32()
+            elif m != 0xFC:                        # else: a plain sequence
+                raise ValueError("marker")
+            u8()                                   # orientation
+            for _ in range(i32()):
+                k = u8()
+                if k == 0xFB:                      # a dock: name, flags, 4 ints (pos/size or geometry)
+                    name, at = qstr(), p[0]
+                    flags = u8()
+                    for _ in range(4):
+                        i32()
+                    if name in names and flags & 1:
+                        b[at] = flags & ~1
+                        hidden.append(name)
+                elif k == 0xFC:                    # a nested group
+                    for _ in range(4):
+                        i32()
+                    area_info()
+                else:
+                    raise ValueError("item")
+
+        if u8() != 0xFD:
+            raise ValueError("dock marker")
+        for _ in range(i32()):                     # dock areas: id, width, height, contents
+            i32(); i32(); i32()
+            area_info()
+        return base64.b64encode(bytes(b)).decode(), hidden
+    except Exception:
+        return state_b64, []
+
+
 def aitum_profile(title, stream_kind):
     enc_id, s_set, _, _ = ENC[stream_kind]
     s = dict(s_set, bitrate=min(6000, s_set.get("bitrate", 6000)))
@@ -740,6 +803,16 @@ def main():
     docks.append({"title": "Live Chat", "url": chat_url,
                   "uuid": (old_chat or {}).get("uuid") or uuid.uuid4().hex})
     gtxt = ini_set(gtxt, "BasicWindow", "ExtraBrowserDocks", json.dumps(docks))
+    # the Live Chat dock replaces OBS's YouTube Live Control Panel + YouTube chat docks: hide them
+    # (the profile's own [YouTube - ...] DockState copy is not kept by this installer, so user.ini wins)
+    ds = ini_get(gtxt, "BasicWindow", "DockState")
+    if ds:
+        ds2, hid = hide_docks(ds, HIDE_DOCKS)
+        if hid:
+            gtxt = ini_set(gtxt, "BasicWindow", "DockState", ds2)
+            ok("hidden: OBS's %s (Live Chat replaces it; Docks menu shows it again)"
+               % " + ".join({"youtubeLiveControlPanel": "YouTube Live Control Panel",
+                             "ytChat": "YouTube chat"}[n] for n in hid))
     first = {"1": "god", "2": "ps5", "3": "pc"}.get(a.default or "", a.default or "")
     first = first if first in chosen else chosen[0]
     st = SETUPS[first]

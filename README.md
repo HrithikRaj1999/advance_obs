@@ -197,6 +197,7 @@ flowchart TD
 - **Kick**: kick.com's own popout chat for `settings.json` → `kick_channel` (installer: `--kick-channel`).
 - Reading the chat needs no login. To write, you must be signed in to YouTube / Kick inside OBS. If the chat's *Sign in* button doesn't work there, reply from the YouTube / Kick site or app.
 - Resize: drag the bar between the two halves, or the dock's edge in OBS. ⇆ flips to side by side. Both are remembered.
+- Live Chat replaces the two docks OBS adds after *Connect Account*: the **YouTube Live Control Panel** and OBS's own YouTube **Chat**. The installer hides them. If they come back after you connect YouTube in a setup, close them with their **X**, or show them again from the *Docks* menu.
 - Check it outside OBS: `python Live-Chat\chat_server.py check` prints what the dock would show. `http://localhost:53691/?v=VIDEO_ID` shows the chat of any live YouTube video. Log: `Live-Chat\chat_server.log`.
 
 ---
