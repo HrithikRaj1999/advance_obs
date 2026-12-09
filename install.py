@@ -65,6 +65,29 @@ def warn(msg):
     say("  [!!]   " + msg)
 
 
+def appdata_sandbox():
+    """The app folder Windows secretly sends our %APPDATA% writes to, or None.
+
+    An app installed as a package (e.g. the Claude desktop app) gives the programs it starts a private copy
+    of AppData: files go to %LOCALAPPDATA%\\Packages\\<app>\\LocalCache\\Roaming, and OBS opened from the
+    desktop never sees them (it shows an empty "Untitled"). Checked by writing a probe file."""
+    name = "advance_obs_probe_%s.tmp" % uuid.uuid4().hex
+    probe = os.path.join(os.environ["APPDATA"], name)
+    pattern = os.path.join(os.environ.get("LOCALAPPDATA", ""), "Packages", "*", "LocalCache", "Roaming", name)
+    try:
+        with open(probe, "w") as f:
+            f.write("probe")
+        hits = glob.glob(pattern)
+    except OSError:
+        return None
+    finally:
+        try:
+            os.remove(probe)
+        except OSError:
+            pass
+    return os.path.dirname(os.path.dirname(os.path.dirname(hits[0]))) if hits else None
+
+
 def ask(question, default, auto):
     if auto:
         return default
@@ -555,6 +578,14 @@ def main():
         return 1
     if sys.version_info < (3, 9):
         warn("Python 3.9 or newer is needed (you have %s)." % sys.version.split()[0])
+        return 1
+    sandbox = None if a.obs_config else appdata_sandbox()
+    if sandbox:
+        warn("This installer was started from inside an app's sandbox (%s)." % os.path.basename(sandbox))
+        say("         Windows would save the OBS setup in that app's private copy of AppData, and OBS opened")
+        say("         from the desktop would show an empty 'Untitled' setup. Nothing was changed.")
+        say("         Fix: double-click Install.bat yourself in File Explorer.")
+        say("         (Automation: start it with WMI Win32_Process Create, so it runs outside the sandbox.)")
         return 1
     try:
         import tkinter  # noqa: F401

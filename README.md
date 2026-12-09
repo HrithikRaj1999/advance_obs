@@ -244,6 +244,7 @@ docs/                         screenshots for this README
 |---------|-----|
 | Capture card / webcam is black | Double-click the source in OBS → pick your device. For the card, also set *Audio Output Mode* / custom audio device to its audio. Or plug it in and run `Install.bat` again. |
 | PS5 picture black | HDCP off on the PS5 (see above). |
+| OBS opens an empty "Untitled", your setups are missing | The installer ran inside another app's sandbox (e.g. started by an AI assistant or a packaged terminal app), so Windows saved the setup in that app's private copy of AppData. The installer now checks this and stops. Double-click `Install.bat` yourself in File Explorer. |
 | Stop Streaming stops at once, no Outro | *Tools → Scripts*: `intro_outro_controls.lua` loaded? *Settings → General*: "Show confirmation dialog when stopping streams" and "... when stopping recording" must be ticked (the installer ticks both). Log: `Intro-Outro\stop_with_outro.log`. |
 | No popup after Start Streaming | *Tools → Scripts* → both `.lua` files loaded? Is `settings.json` → `python` your `pythonw.exe`? Log: `Intro-Outro\ask_clean_record.log`. |
 | "No source has a Clean Recording filter" | The Source Record plugin is missing. Install it and run `Install.bat` again. |
