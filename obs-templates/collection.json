@@ -46,7 +46,7 @@
         "mixers": 1,
         "sync": 0,
         "flags": 0,
-        "volume": 0.6292014718055725,
+        "volume": 1.0,
         "balance": 0.5,
         "enabled": true,
         "muted": false,
@@ -133,7 +133,7 @@
                     "threshold": -18.0,
                     "attack_time": 6,
                     "release_time": 60,
-                    "output_gain": 6.0
+                    "output_gain": 10.0
                 },
                 "mixers": 0,
                 "sync": 0,
