@@ -211,6 +211,7 @@ int CreateProcessW(const uint16_t *app, uint16_t *cmd, void *pa, void *ta, int i
     uint32_t flags, void *env, const uint16_t *dir, KS_STARTUPINFOW *si, KS_PROCESS_INFORMATION *pi);
 int CloseHandle(void *h);
 uint32_t GetLastError(void);
+uint32_t GetCurrentProcessId(void);
 ]]
 
 local function run_hidden(cmdline)
@@ -361,6 +362,19 @@ local function start_chat_server()
     if not file_exists(CHAT_SERVER) then return end
     if run_hidden('"' .. PYTHONW:gsub("/", "\\") .. '" -I "' .. CHAT_SERVER:gsub("/", "\\") .. '"') then
         obs.script_log(obs.LOG_INFO, "Live Chat: chat server started (http://localhost:53691, log Live-Chat\\chat_server.log)")
+    end
+end
+
+-- OBS's own Stop Streaming / Stop Recording button plays the Outro first: OBS asks "Stop Stream?"
+-- (switched on by the installer); this helper answers No and switches to the Outro, and
+-- auto_intro_outro.lua stops everything when the Outro ends. It quits when this OBS closes.
+local STOP_HELPER = script_path() .. "stop_with_outro.py"
+
+local function start_stop_helper()
+    if not file_exists(STOP_HELPER) then return end
+    if run_hidden('"' .. PYTHONW:gsub("/", "\\") .. '" -I "' .. STOP_HELPER:gsub("/", "\\") .. '" --obs-pid ' ..
+                  tostring(ffi.C.GetCurrentProcessId())) then
+        obs.script_log(obs.LOG_INFO, "Stop with Outro: helper started (Stop Streaming / Stop Recording play the Outro first)")
     end
 end
 
@@ -557,8 +571,9 @@ end
 
 function script_description()
     return "<b>Advance OBS - part 2: controls</b><br>" ..
-        "Start Streaming / Start Recording cuts to the Intro. Press <i>End with Outro</i> " ..
-        "(Settings &rarr; Hotkeys) or click the Outro scene to finish.<br>" ..
+        "Start Streaming / Start Recording cuts to the Intro. <b>Stop Streaming / Stop Recording</b> " ..
+        "play the Outro first, then stop by themselves (also <i>End with Outro</i>, Ctrl+Alt+O, or " ..
+        "click the Outro scene).<br>" ..
         "Start/Stop Streaming also starts/stops the platforms ticked under <i>Go live on</i> " ..
         "(they come from the Aitum Multistream dock; no key = greyed out).<br>" ..
         "<b>Also load <i>auto_intro_outro.lua</i></b> (it moves on after the videos end)."
@@ -650,6 +665,7 @@ function script_load(settings)
     obs.obs_data_array_release(saved)
     obs.obs_frontend_add_event_callback(on_event)
     start_chat_server()
+    start_stop_helper()
 end
 
 function script_unload()

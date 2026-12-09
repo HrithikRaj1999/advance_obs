@@ -6,8 +6,8 @@
   pc   PC GAME   - games on this PC, captured directly (Game Capture). No capture card.
 
 Every setup gets the same features (Intro on start, Outro + auto stop, YouTube + Kick together,
-"Stream + pure gameplay, or only stream?", "Camera + mic or pure gameplay?", End Stream dock,
-Live Chat dock (YouTube + Kick chat), Ctrl+Alt+O).
+"Stream + pure gameplay, or only stream?", "Camera + mic or pure gameplay?", Stop Streaming /
+Stop Recording play the Outro first, Live Chat dock (YouTube + Kick chat), Ctrl+Alt+O).
 
 Run Install.bat (it starts this file). Options, all optional:
   --setups ps5,pc         which setups (default: asks)
@@ -708,6 +708,10 @@ def main():
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             (shutil.copytree if os.path.isdir(path) else shutil.copy2)(path, dst)
 
+    # OBS's dock layout (user.ini), used below for profiles with a YouTube login
+    upath = os.path.join(cfg, "user.ini")
+    user_layout = ini_get(read_text(upath)[0], "BasicWindow", "DockState") if os.path.isfile(upath) else ""
+
     for k in chosen:
         st = SETUPS[k]
         pdir = os.path.join(cfg, "basic", "profiles", st["dir"])
@@ -730,6 +734,14 @@ def main():
                 for l in lines:
                     if "=" in l:
                         ini = ini_set(ini, sec, *l.split("=", 1))
+            # a YouTube login keeps its own copy of the dock layout ([<service>] DockState, e.g.
+            # [YouTube - RTMP]) and OBS restores it at start. Without it OBS pops its own YouTube chat up
+            # again, so keep it (or start from user.ini's layout) with the docks Live Chat replaces hidden.
+            svc = next((l.split("=", 1)[1].strip() for l in keep.get("Auth", []) if l.startswith("Type=")), "")
+            if svc.startswith("YouTube"):
+                layout = ini_get(cur, svc, "DockState") or user_layout
+                if layout:
+                    ini = ini_set(ini, svc, "DockState", hide_docks(layout, HIDE_DOCKS)[0])
             write_text(os.path.join(pdir, "basic.ini"), ini, bom=True)
         write_json(os.path.join(pdir, "streamEncoder.json"), s_set)
         write_json(os.path.join(pdir, "recordEncoder.json"), r_set)
@@ -739,7 +751,7 @@ def main():
         write_json(cpath, col)
         ok("setup '%s': profile + scene collection" % st["title"])
 
-    # WebSocket (the popups + End Stream dock talk to OBS through it)
+    # WebSocket (the popups, the Stop-with-Outro helper and the Live Chat server talk to OBS through it)
     wpath = os.path.join(cfg, "plugin_config", "obs-websocket", "config.json")
     save_old(wpath)
     ws = {}
@@ -758,12 +770,11 @@ def main():
     write_json(wpath, ws)
     ok("OBS WebSocket server on (port %s, password kept private on this PC)" % ws["server_port"])
 
-    # End Stream dock
-    tpl = open(os.path.join(HERE, "Intro-Outro", "end_stream_dock.template.html"), encoding="utf-8").read()
-    dock = os.path.join(HERE, "Intro-Outro", "end_stream_dock.html")
-    write_text(dock, tpl.replace("__PASSWORD__", json.dumps(ws["server_password"]))
-               .replace("__PORT__", str(int(ws["server_port"]))))
-    dock_url = "file:///" + urllib.parse.quote(dock.replace("\\", "/"), safe="/:")
+    # the old "End Stream" dock is gone (OBS's own Stop button plays the Outro now); its page held the
+    # WebSocket password, so an old copy is removed
+    old_end_dock = os.path.join(HERE, "Intro-Outro", "end_stream_dock.html")
+    if os.path.isfile(old_end_dock):
+        os.remove(old_end_dock)
 
     # Aitum Multistream: a Kick slot for each new profile (you paste the key in the dock)
     apath = os.path.join(cfg, "plugin_config", "aitum-multistream", "config.json")
@@ -791,11 +802,8 @@ def main():
         docks = json.loads(ini_get(gtxt, "BasicWindow", "ExtraBrowserDocks") or "[]")
     except ValueError:
         docks = []
-    old_dock = next((x for x in docks if x.get("title") == "End Stream"), None)
     old_chat = next((x for x in docks if x.get("title") == "Live Chat"), None)
-    docks = [x for x in docks if x.get("title") not in ("End Stream", "Live Chat")]
-    docks.append({"title": "End Stream", "url": dock_url,
-                  "uuid": (old_dock or {}).get("uuid") or uuid.uuid4().hex})
+    docks = [x for x in docks if x.get("title") not in ("End Stream", "Live Chat")]   # End Stream: old dock
     # Live Chat: YouTube chat (top) + Kick chat (bottom). The dock opens a local file that waits for
     # Live-Chat\chat_server.py (started by intro_outro_controls.lua) and then loads http://localhost:53691
     chat_url = "file:///" + urllib.parse.quote(os.path.join(HERE, "Live-Chat", "live_chat_dock.html")
@@ -813,6 +821,11 @@ def main():
             ok("hidden: OBS's %s (Live Chat replaces it; Docks menu shows it again)"
                % " + ".join({"youtubeLiveControlPanel": "YouTube Live Control Panel",
                              "ytChat": "YouTube chat"}[n] for n in hid))
+    # Stop Streaming / Stop Recording play the Outro first: OBS must ask "Stop Stream?" so that
+    # Intro-Outro\stop_with_outro.py can answer "No" and start the Outro (it stops when the Outro ends)
+    for key in ("WarnBeforeStoppingStream", "WarnBeforeStoppingRecord"):
+        gtxt = ini_set(gtxt, "BasicWindow", key, "true")
+    ok("Stop Streaming / Stop Recording play the Outro first, then stop by themselves")
     first = {"1": "god", "2": "ps5", "3": "pc"}.get(a.default or "", a.default or "")
     first = first if first in chosen else chosen[0]
     st = SETUPS[first]
@@ -820,7 +833,7 @@ def main():
                      ("SceneCollection", st["title"]), ("SceneCollectionFile", st["dir"] + ".json")):
         gtxt = ini_set(gtxt, "Basic", key, val)
     write_text(gpath, gtxt, bom=gbom)
-    ok("End Stream + Live Chat docks added (Live Chat: YouTube%s); OBS opens with '%s'"
+    ok("Live Chat dock added (YouTube%s); OBS opens with '%s'"
        % (" + Kick '%s'" % kick_ch if kick_ch else ", Kick needs --kick-channel", st["title"]))
 
     # settings.json for the scripts
@@ -857,7 +870,7 @@ def main():
         say("      No picture? Double-click 'Capture Card' in OBS and pick your card + its audio.")
     say("\nDone. Start Streaming = Intro > game > YouTube + Kick live + 'Stream + pure gameplay, or only stream?'.")
     say("Live Chat dock (Docks > Live Chat) = YouTube chat on top, Kick chat below.")
-    say("End with Ctrl+Alt+O (or the End Stream dock) = Outro, then everything stops by itself.")
+    say("Stop Streaming / Stop Recording (or Ctrl+Alt+O) = Outro, then everything stops by itself.")
     return 0
 
 

@@ -169,6 +169,8 @@ local function check()
 
     if recording and not was_recording then outro_played = false end
 
+    local scene = current_scene_name()
+
     if was_recording and not recording then
         local pure = io.open(PURE_FLAG, "rb")
         if pure ~= nil then
@@ -179,6 +181,9 @@ local function check()
             if path ~= nil and path ~= "" then
                 drop_path, drop_tries = path, 0
             end
+        elseif not outro_played and scene == OUTRO_SCENE then
+            -- stopped while the Outro was playing (Stop pressed again to cut it short): it already has it
+            obs.script_log(obs.LOG_INFO, "Recording stopped during the Outro: kept as it is")
         elseif not outro_played and fix_missed_outro then
             -- recording stopped by hand before the outro finished -> add the outro to the file
             append_outro(obs.obs_frontend_get_last_recording())
@@ -186,8 +191,6 @@ local function check()
     end
     was_recording = recording
     try_drop_camera_copy()
-
-    local scene = current_scene_name()
 
     if scene == INTRO_SCENE then
         local st = media_state(INTRO_MEDIA)

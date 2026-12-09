@@ -24,7 +24,7 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
   - Camera + mic = the normal OBS recording (game + cam + mic + overlays).
   - Pure gameplay = only the clean file is kept. If the clean file can't start (no picture), the camera recording carries on, so nothing is lost.
 - **Live Chat dock**: your **YouTube live chat on top, Kick chat below**, live inside OBS. The YouTube half finds your live broadcast by itself after Start Streaming. Drag the bar between them to resize, or click ⇆ to put them side by side.
-- **Ctrl + Alt + O** (or the **End Stream** dock button) → the Outro plays → stream and recording stop by themselves, on every platform.
+- **Stop Streaming / Stop Recording** (OBS's own buttons, nothing extra) → the Outro plays first → stream and recording stop by themselves, on every platform. **Ctrl + Alt + O** does the same. Press Stop again during the Outro to stop at once.
 - Stopped a recording by hand before the Outro? A copy with the Outro added is saved next to it (needs ffmpeg).
 - **Title sync** (optional): your live YouTube title + #hashtags are copied to Kick (and Twitch).
 - Lag protection: Dynamic Bitrate, auto-reconnect (25 tries), and one shared encode for all platforms.
@@ -152,7 +152,7 @@ flowchart TD
   D -->|only stream| F[no gameplay file]
   A --> L[Live Chat dock finds the live<br/>YouTube broadcast: YouTube + Kick chat]
   B --> G[Intro ends: Game scene]
-  G --> H[Ctrl+Alt+O / End Stream dock]
+  G --> H[Stop Streaming button / Ctrl+Alt+O]
   H --> I[Outro plays]
   I --> J[Everything stops by itself<br/>YouTube, Kick, clean file]
   C -.-> K[Title sync: YouTube title + tags to Kick]
@@ -166,7 +166,20 @@ flowchart TD
   Q -->|Camera + mic| CM[OBS recording: game + cam + mic + overlays]
   Q -->|Pure gameplay| PG[Only the clean file runs<br/>the paused camera copy is deleted at Stop]
   PG -->|no picture from the game source| FB[Camera recording resumes<br/>nothing is lost]
+  CM --> S[Stop Recording button] --> O[Outro plays, then the recording stops by itself]
+  PG --> S2[Stop Recording button] --> X[stops at once<br/>no Outro in a game-only file]
 ```
+
+### How the Stop button plays the Outro
+
+OBS doesn't let a script delay its own Stop button: once it stops, the stream is cut at that moment. So the installer turns on OBS's own question *"Stop Stream?" / "Stop Recording?"*.
+
+`Intro-Outro\stop_with_outro.py`, started hidden by `intro_outro_controls.lua`, sees that question the moment it opens. It answers *No* for you and switches to the Outro. When the Outro ends, `auto_intro_outro.lua` stops everything. You never have to answer the question.
+
+It stops at once instead, with no Outro:
+- when you press Stop again during the Outro;
+- for Stop Recording while you're live (the stream goes on, and the recording gets its Outro added to the file);
+- for a pure gameplay recording.
 
 ### Why it doesn't lag
 
@@ -210,9 +223,9 @@ settings.json                 made by the installer: channel name, YouTube + Kic
 obs-templates/                profile + scene collection templates (no keys, no logins)
 Intro-Outro/
   auto_intro_outro.lua        watcher: Intro ends -> game, Outro ends -> stop everything
-  intro_outro_controls.lua    Start/Stop events, Kick start/stop, the two questions, Ctrl+Alt+O, starts the chat server
+  intro_outro_controls.lua    Start/Stop events, Kick start/stop, the two questions, Ctrl+Alt+O, starts the helpers
   ask_clean_record.py         the two popup windows (talks to OBS over its WebSocket)
-  end_stream_dock.template.html   the End Stream dock (the installer fills in your WebSocket password)
+  stop_with_outro.py          makes OBS's Stop Streaming / Stop Recording button play the Outro first
   Add-Intro-Outro.bat/.ps1    drag any video on it: adds your intro + outro
 Live-Chat/
   chat_server.py              local web server for the Live Chat dock (finds the live YouTube broadcast)
@@ -231,6 +244,7 @@ docs/                         screenshots for this README
 |---------|-----|
 | Capture card / webcam is black | Double-click the source in OBS → pick your device. For the card, also set *Audio Output Mode* / custom audio device to its audio. Or plug it in and run `Install.bat` again. |
 | PS5 picture black | HDCP off on the PS5 (see above). |
+| Stop Streaming stops at once, no Outro | *Tools → Scripts*: `intro_outro_controls.lua` loaded? *Settings → General*: "Show confirmation dialog when stopping streams" and "... when stopping recording" must be ticked (the installer ticks both). Log: `Intro-Outro\stop_with_outro.log`. |
 | No popup after Start Streaming | *Tools → Scripts* → both `.lua` files loaded? Is `settings.json` → `python` your `pythonw.exe`? Log: `Intro-Outro\ask_clean_record.log`. |
 | "No source has a Clean Recording filter" | The Source Record plugin is missing. Install it and run `Install.bat` again. |
 | Clean file not created with NVENC | Source Record lists NVENC as a known issue. Double-click the game source → *Filters → Clean Recording* → Encoder: **x264** (strong CPU) or **QSV** (Intel iGPU, enable it in the BIOS). |
