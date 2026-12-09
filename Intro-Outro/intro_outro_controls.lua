@@ -353,6 +353,16 @@ local TITLE_SYNC = {
 }
 
 local STREAM_SYNC = script_path() .. "../Stream-Sync/stream_sync.py"
+-- "Live Chat" dock (YouTube + Kick chat): a tiny local web server, started hidden when OBS loads this
+-- script. It quits by itself when OBS closes; a 2nd copy exits at once (port already taken).
+local CHAT_SERVER = script_path() .. "../Live-Chat/chat_server.py"
+
+local function start_chat_server()
+    if not file_exists(CHAT_SERVER) then return end
+    if run_hidden('"' .. PYTHONW:gsub("/", "\\") .. '" -I "' .. CHAT_SERVER:gsub("/", "\\") .. '"') then
+        obs.script_log(obs.LOG_INFO, "Live Chat: chat server started (http://localhost:53691, log Live-Chat\\chat_server.log)")
+    end
+end
 
 local function sync_titles()
     local title = obs_broadcast_title()
@@ -592,7 +602,7 @@ function script_properties()
     obs.obs_properties_add_bool(p, "intro_on_stream", "Play Intro when stream starts")
     obs.obs_properties_add_bool(p, "intro_on_record", "Play Intro when recording starts")
     obs.obs_properties_add_bool(p, "ask_clean_on_stream",
-        "Ask \"Record clean gameplay too?\" when I start streaming (no answer in 30 s = record)")
+        "Ask \"Stream + pure gameplay, or only stream?\" when I start streaming (no answer in 30 s = pure gameplay too)")
     obs.obs_properties_add_button(p, "ask_clean_preview", "Show that question now (test, changes nothing)",
         function(props, prop)
             ask_clean(true)
@@ -639,6 +649,7 @@ function script_load(settings)
     obs.obs_hotkey_load(hotkey_id, saved)
     obs.obs_data_array_release(saved)
     obs.obs_frontend_add_event_callback(on_event)
+    start_chat_server()
 end
 
 function script_unload()

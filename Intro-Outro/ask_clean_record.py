@@ -1,10 +1,11 @@
 """ADVANCE OBS - the two questions OBS asks (started by intro_outro_controls.lua).
 
-1) After Start Streaming: "Record clean gameplay too?"
-  YES (or no answer in 30 s) -> the "Clean Recording" filter (Source Record plugin) on the
-        game source (Capture Card or Game Capture) starts recording: game picture + game sound
-        only, into the folder set in the filter (e.g. D:\\Clean_Gameplay). It stops with the stream.
-  STREAM ONLY -> nothing is recorded; the stream is not touched either way.
+1) After Start Streaming: "Also save your gameplay?"
+  STREAM + PURE GAMEPLAY (or no answer in 30 s; keys G / Enter) -> the "Clean Recording" filter
+        (Source Record plugin) on the game source (Capture Card or Game Capture) starts recording:
+        game picture + game sound only, no camera / mic / overlays, into the folder set in the
+        filter (e.g. D:\\Clean_Gameplay). It stops by itself with the stream.
+  ONLY STREAM (keys S / Esc) -> no gameplay file; the stream is not touched either way.
 
 2) After Start Recording (--record): "What do you want to record?"
   At rest the filter is in mode 3 ("while OBS records"), so the clean file starts together with
@@ -26,6 +27,7 @@ reading the port and password from OBS's own config. Python standard library onl
   --source "Name"   the source that has the "Clean Recording" filter (found by itself if left out)
   settings.json (package folder) "brand": the name shown at the top of the windows.
   python  ask_clean_record.py --record --auto pure|camera   answer by itself after 1 s (testing)
+  python  ask_clean_record.py --auto pure|stream            same for the stream question
   python  ask_clean_record.py --check          test the OBS connection, print the filter settings
 """
 import base64, ctypes, glob, hashlib, json, os, queue, socket, struct, sys, threading, time
@@ -386,6 +388,45 @@ def record_camera(t0, progress):
     return "off"
 
 
+def fullscreen_app_in_front():
+    """True when another program fills its whole screen in front of everything (a game). The popup must
+    then NOT take the focus: a full-screen game that loses focus minimises and stops drawing, so the clean
+    file would freeze on one frame with no game sound."""
+    try:
+        import ctypes.wintypes as wt
+        u = ctypes.windll.user32
+        h = u.GetForegroundWindow()
+        if not h:
+            return False
+        pid = wt.DWORD()
+        u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value == os.getpid():
+            return False
+        cls = ctypes.create_unicode_buffer(256)
+        u.GetClassNameW(h, cls, 256)
+        if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd"):     # the desktop / taskbar
+            return False
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wt.DWORD), ("rcMonitor", wt.RECT), ("rcWork", wt.RECT), ("dwFlags", wt.DWORD)]
+        r, mi = wt.RECT(), MONITORINFO()
+        mi.cbSize = ctypes.sizeof(MONITORINFO)
+        u.GetWindowRect(h, ctypes.byref(r))
+        u.MonitorFromWindow.restype = wt.HMONITOR
+        if not u.GetMonitorInfoW(u.MonitorFromWindow(h, 2), ctypes.byref(mi)):   # 2 = nearest monitor
+            return False
+        m = mi.rcMonitor
+        return r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom
+    except Exception:
+        return False
+
+
+def bring_up(root, game_in_front):
+    root.lift()
+    if not game_in_front:          # over OBS / the desktop: take the focus so the keys work
+        root.focus_force()
+
+
 def show_record(demo=False, auto=None):
     import tkinter as tk
 
@@ -394,6 +435,9 @@ def show_record(demo=False, auto=None):
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
         pass
+    game_front = fullscreen_app_in_front()        # check before our own window exists
+    if game_front:
+        log("full-screen game in front: popup shown without taking the focus (no answer = pure gameplay)")
     rec_dir, clean_dir = folder_labels()
 
     BG, PANEL, FG, DIM = "#0e0f14", "#171922", "#eef0f6", "#8b8fa3"
@@ -542,7 +586,7 @@ def show_record(demo=False, auto=None):
     for k in ("g", "G", "Return"):
         root.bind("<%s>" % k, on_pure)
 
-    root.after(50, lambda: (root.lift(), root.focus_force()))
+    root.after(50, lambda: bring_up(root, game_front))
     if auto == "pure":
         root.after(1000, on_pure)
     elif auto == "camera":
@@ -553,25 +597,29 @@ def show_record(demo=False, auto=None):
 
 
 # ---------------------------------------------------------------- the window
-def show(demo=False):
+def show(demo=False, auto=None):
+    """Stream question: STREAM + PURE GAMEPLAY (also save a clean game file) or ONLY STREAM."""
     import tkinter as tk
 
     try:
         ctypes.windll.shcore.SetProcessDpiAwareness(1)
     except Exception:
         pass
+    game_front = fullscreen_app_in_front()        # check before our own window exists
+    if game_front:
+        log("full-screen game in front: popup shown without taking the focus (no answer = pure gameplay too)")
 
     BG, PANEL, FG, DIM = "#0e0f14", "#171922", "#eef0f6", "#8b8fa3"
-    GREEN, GREEN_HI, PURPLE = "#19c37d", "#22dd8f", "#8b5cf6"
-    GREY, GREY_HI = "#2a2d3a", "#363a4b"
+    GREEN, GREEN_HI, PURPLE, PURPLE_HI = "#19c37d", "#22dd8f", "#7c4dff", "#9670ff"
+    GREY = "#2a2d3a"
     _, clean_dir = folder_labels()
 
     root = tk.Tk()
-    root.title("Advance OBS - Clean gameplay")
+    root.title("Advance OBS - Stream started")
     root.configure(bg=PURPLE)
     root.overrideredirect(True)
     root.attributes("-topmost", True)
-    W, H = 600, 330
+    W, H = 720, 410
     sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
     root.geometry("%dx%d+%d+%d" % (W, H, (sw - W) // 2, (sh - H) // 3))
 
@@ -584,26 +632,38 @@ def show(demo=False):
     tk.Label(top, text=brand() + "  //  STREAM STARTED", fg=DIM, bg=PANEL,
              font=("Segoe UI", 10, "bold")).pack(side="left", padx=10)
 
-    tk.Label(card, text="Record clean gameplay too?", fg=FG, bg=BG,
-             font=("Segoe UI", 22, "bold")).pack(pady=(26, 6))
-    tk.Label(card, text="game picture + game sound only  \u2022  no cam / mic / overlays\n"
-                        "Saved to %s. Your stream is not affected either way." % short(clean_dir, 46),
-             fg=DIM, bg=BG, font=("Segoe UI", 11), justify="center").pack()
+    tk.Label(card, text="Also save your gameplay?", fg=FG, bg=BG,
+             font=("Segoe UI", 22, "bold")).pack(pady=(20, 2))
+    tk.Label(card, text="Your stream looks and sounds the same either way.", fg=DIM, bg=BG,
+             font=("Segoe UI", 11)).pack(pady=(0, 14))
 
     row = tk.Frame(card, bg=BG)
-    row.pack(pady=(24, 10))
-    status = tk.Label(card, text="", fg=DIM, bg=BG, font=("Segoe UI", 10))
-    status.pack()
+    row.pack()
+    status = tk.Label(card, text="", fg=DIM, bg=BG, font=("Segoe UI", 10), wraplength=W - 60, justify="center")
+    status.pack(pady=(14, 0))
 
     state = {"left": COUNTDOWN_S, "done": False}
 
-    def button(parent, text, bg, hi, cmd):
-        b = tk.Label(parent, text=text, fg="#ffffff", bg=bg, font=("Segoe UI", 13, "bold"),
-                     padx=26, pady=12, cursor="hand2")
-        b.bind("<Button-1>", lambda e: cmd())
-        b.bind("<Enter>", lambda e: b.configure(bg=hi))
-        b.bind("<Leave>", lambda e: b.configure(bg=bg))
-        return b
+    def option(parent, title, lines, bg, hi, cmd):
+        box = tk.Frame(parent, bg=bg, cursor="hand2", padx=16, pady=14)
+        t = tk.Label(box, text=title, fg="#ffffff", bg=bg, font=("Segoe UI", 14, "bold"), cursor="hand2", width=24)
+        d = tk.Label(box, text=lines, fg="#e8e8f0", bg=bg, font=("Segoe UI", 10), justify="center",
+                     cursor="hand2", width=34)
+        t.pack()
+        d.pack(pady=(6, 0))
+        parts = (box, t, d)
+        for w in parts:
+            w.bind("<Button-1>", lambda e: cmd())
+            w.bind("<Enter>", lambda e: [p.configure(bg=hi) for p in parts])
+            w.bind("<Leave>", lambda e: [p.configure(bg=bg) for p in parts])
+        box.parts, box.title = parts, t
+        return box
+
+    def paint(box, colour):
+        for p in box.parts:
+            p.configure(bg=colour)
+            p.unbind("<Enter>")
+            p.unbind("<Leave>")
 
     def finish(after_ms):
         root.after(after_ms, root.destroy)
@@ -612,20 +672,22 @@ def show(demo=False):
         if state["done"]:
             return
         state["done"] = True
-        log("NO: stream only" + (" (demo)" if demo else ""))
-        yes_b.configure(bg=GREY); no_b.configure(bg=GREY)
-        status.configure(text="Stream only. Nothing is recorded.", fg=FG)
-        finish(1200)
+        log("ONLY STREAM: no gameplay file" + (" (demo)" if demo else ""))
+        paint(yes_b, GREY)
+        status.configure(text="\u2714  Only streaming. No gameplay file is saved.", fg=FG)
+        finish(1500)
 
     def on_yes(*_, auto=False):
         if state["done"]:
             return
         state["done"] = True
-        yes_b.configure(text="\u23FA  STARTING...", bg=GREEN); no_b.configure(bg=GREY)
-        status.configure(text=("No answer, so recording anyway. " if auto else "") + "Starting clean recording...", fg=FG)
+        paint(no_b, GREY)
+        yes_b.title.configure(text="\u23FA  STARTING...")
+        status.configure(text=("No answer, so " if auto else "") + "stream + pure gameplay: starting the clean file...",
+                         fg=FG)
         if demo:
-            log("YES (demo, nothing changed)")
-            status.configure(text="Demo: this would start the clean recording.", fg=GREEN_HI)
+            log("STREAM + PURE GAMEPLAY (demo, nothing changed)")
+            status.configure(text="Demo: this would save pure gameplay to " + short(clean_dir, 46) + ".", fg=GREEN_HI)
             finish(1800)
             return
 
@@ -642,7 +704,8 @@ def show(demo=False):
                         return
                     time.sleep(0.5)
                 log("no file appeared in " + folder)
-                results.put(("warn", "Switched on, but no file yet. Is the capture card connected and showing a picture?"))
+                results.put(("warn", "Switched on, but no file yet. Is the game (or the capture card) "
+                                     "showing a picture in OBS?"))
             except Exception as e:
                 log("ERROR: %s" % e)
                 results.put(("err", str(e)))
@@ -654,9 +717,10 @@ def show(demo=False):
                 root.after(100, poll)
                 return
             if kind == "ok":
-                yes_b.configure(text="\u2714  RECORDING")
-                status.configure(text="\u2714  Recording clean gameplay: " + text, fg=GREEN_HI)
-                finish(2500)
+                yes_b.title.configure(text="\u2714  SAVING GAMEPLAY")
+                status.configure(text="\u2714  Streaming + saving pure gameplay: " + text +
+                                      "\nIt stops by itself when the stream ends.", fg=GREEN_HI)
+                finish(4000)
             else:
                 status.configure(text="\u26A0  " + text, fg="#ffb020" if kind == "warn" else "#ff6b6b")
                 finish(9000)
@@ -664,10 +728,15 @@ def show(demo=False):
         threading.Thread(target=work, daemon=True).start()
         poll()
 
-    yes_b = button(row, "\u23FA  RECORD GAMEPLAY", GREEN, GREEN_HI, on_yes)
-    yes_b.pack(side="left", padx=10)
-    no_b = button(row, "STREAM ONLY", GREY, GREY_HI, on_no)
-    no_b.pack(side="left", padx=10)
+    yes_b = option(row, "STREAM + PURE GAMEPLAY",
+                   "also saves a clean game file\ngame picture + game sound only\n"
+                   "no camera  \u2022  no mic  \u2022  no overlays\nsaved to " + short(clean_dir),
+                   GREEN, GREEN_HI, on_yes)
+    yes_b.pack(side="left", padx=10, fill="y")
+    no_b = option(row, "ONLY STREAM",
+                  "just go live\n(camera + mic stay on the stream)\nno gameplay file is saved\n ",
+                  PURPLE, PURPLE_HI, on_no)
+    no_b.pack(side="left", padx=10, fill="y")
 
     def tick():
         if state["done"]:
@@ -675,17 +744,23 @@ def show(demo=False):
         if state["left"] <= 0:
             on_yes(auto=True)
             return
-        status.configure(text="Records automatically in %d s   (Y = record, N = stream only)" % state["left"])
+        status.configure(text="Pure gameplay is saved too in %d s   (G = stream + pure gameplay, S = only stream)"
+                              % state["left"])
         state["left"] -= 1
         root.after(1000, tick)
 
-    for k in ("y", "Y", "<Return>"):
-        root.bind(k if k.startswith("<") else "<%s>" % k, on_yes)
-    for k in ("n", "N", "<Escape>"):
-        root.bind(k if k.startswith("<") else "<%s>" % k, on_no)
+    for k in ("g", "G", "y", "Y", "Return"):
+        root.bind("<%s>" % k, on_yes)
+    for k in ("s", "S", "n", "N", "Escape"):
+        root.bind("<%s>" % k, on_no)
 
-    root.after(50, lambda: (root.lift(), root.focus_force()))
-    tick()
+    root.after(50, lambda: bring_up(root, game_front))
+    if auto == "pure":
+        root.after(1000, on_yes)
+    elif auto == "stream":
+        root.after(1000, on_no)
+    else:
+        tick()
     root.mainloop()
 
 
@@ -713,11 +788,11 @@ def main():
                                         "AdvanceOBS_AskRecordChoice" if record else "AdvanceOBS_AskCleanRecord")
     if ctypes.windll.kernel32.GetLastError() == 183:      # ERROR_ALREADY_EXISTS
         return
+    auto = args[args.index("--auto") + 1] if "--auto" in args and args.index("--auto") + 1 < len(args) else None
     if record:
-        auto = args[args.index("--auto") + 1] if "--auto" in args and args.index("--auto") + 1 < len(args) else None
         show_record(demo="--demo" in args, auto=auto)
     else:
-        show(demo="--demo" in args)
+        show(demo="--demo" in args, auto=auto)
 
 
 if __name__ == "__main__":

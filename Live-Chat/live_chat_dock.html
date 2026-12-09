@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- ADVANCE OBS - what the OBS "Live Chat" dock opens. YouTube chat needs a real web address, so this
+     local file waits for chat_server.py (started hidden by OBS's script) and then loads it. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live Chat</title>
+<style>
+  html, body { margin:0; height:100%; background:#0e0f14; color:#8b8fa3; font:12px "Segoe UI", system-ui, sans-serif; }
+  body { display:flex; align-items:center; justify-content:center; text-align:center; padding:16px; box-sizing:border-box; }
+</style>
+</head>
+<body>
+<div id="msg">Starting live chat...</div>
+<script>
+  const URL = "http://localhost:53691/";
+  let tries = 0;
+  function retry() {
+    tries++;
+    if (tries === 20) document.getElementById("msg").textContent =
+      "Live chat is not running. Check OBS > Tools > Scripts (intro_outro_controls.lua loaded) and " +
+      "Live-Chat\\chat_server.log. Still trying...";
+    setTimeout(go, tries < 20 ? 1000 : 5000);
+  }
+  function go() {
+    fetch(URL + "ping", { cache: "no-store" })
+      .then((r) => r.ok ? location.replace(URL) : retry())
+      .catch(retry);
+  }
+  go();
+</script>
+</body>
+</html>

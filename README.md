@@ -17,15 +17,32 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
 ## What you get
 
 - **Start Streaming** → the stream opens on your Intro video → switches to the game by itself → **YouTube + Kick** go live together, sharing one video encode.
-- A window asks **"Record clean gameplay too?"** (no answer in 30 s = yes). The clean file is game picture + game sound only, made by its own encoder (Intel Quick Sync when your PC has it) so the stream is not slowed.
+- A window asks **"Also save your gameplay?"** (no answer in 30 s = stream + pure gameplay):
+  - **Stream + pure gameplay** = the stream as usual, plus a clean file: game picture + game sound only, no camera, mic or overlays. It's made by its own encoder (Intel Quick Sync when your PC has it), so the stream is not slowed, and it stops by itself with the stream.
+  - **Only stream** = just go live, no gameplay file.
 - **Start Recording** → a window asks **"Camera + mic or pure gameplay?"** (no answer in 20 s = pure gameplay).
   - Camera + mic = the normal OBS recording (game + cam + mic + overlays).
   - Pure gameplay = only the clean file is kept. If the clean file can't start (no picture), the camera recording carries on, so nothing is lost.
+- **Live Chat dock**: your **YouTube live chat on top, Kick chat below**, live inside OBS. The YouTube half finds your live broadcast by itself after Start Streaming. Drag the bar between them to resize, or click ⇆ to put them side by side.
 - **Ctrl + Alt + O** (or the **End Stream** dock button) → the Outro plays → stream and recording stop by themselves, on every platform.
 - Stopped a recording by hand before the Outro? A copy with the Outro added is saved next to it (needs ffmpeg).
 - **Title sync** (optional): your live YouTube title + #hashtags are copied to Kick (and Twitch).
 - Lag protection: Dynamic Bitrate, auto-reconnect (25 tries), and one shared encode for all platforms.
-- Layout: game full screen, camera in the bottom-right corner (full 16:9 picture, no crop, no filters), your socials banner just above it. Scenes: **Intro, Game, Break, Outro**.
+- Layout: game full screen, camera in the bottom-right corner (full 16:9 picture, no crop, no filters) with a thin border fitted on its edges, your socials banner just above it. Scenes: **Intro, Game, Break, Outro**. The mic is only in the Game scene, so Intro / Outro / Break never carry your voice.
+
+| Start Streaming | Start Recording |
+|---|---|
+| ![Also save your gameplay? Stream + pure gameplay, or only stream](docs/popup-stream.png) | ![What do you want to record? Camera + mic, or pure gameplay](docs/popup-record.png) |
+
+```
+┌ Live Chat (OBS dock) ──────────────┐
+│ ● YouTube                LIVE   ⇆ │   YouTube live chat (finds your live broadcast by itself)
+│   ...                              │
+├──────────── drag to resize ────────┤
+│ ● Kick               yourchannel   │   Kick chat (kick.com popout chat)
+│   ...                              │
+└────────────────────────────────────┘
+```
 
 ---
 
@@ -56,7 +73,8 @@ The installer checks all of these and tells you what's missing. It downloads not
 3. **Close OBS**, then double-click **`Install.bat`** and answer the questions. Press Enter to keep a default:
    - which setups (`1` God Mode, `2` PS5, `3` PC Game, e.g. `2,3`)
    - folder for OBS recordings, folder for clean gameplay
-   - your channel name (shown on the popups) and YouTube channel (`@handle`, for title sync)
+   - your channel name (shown on the popups) and YouTube channel (`@handle`, for title sync + the Live Chat dock)
+   - your Kick channel name (for the Kick half of the Live Chat dock)
 4. Last steps, once per setup:
    1. Open OBS with a desktop icon **"OBS - PS5"** / **"OBS - PC Game"** / **"OBS - God Mode"**.
    2. *Settings → Stream → Connect Account* (YouTube).
@@ -64,7 +82,7 @@ The installer checks all of these and tells you what's missing. It downloads not
 
 The installer backs up every OBS file it changes to `%APPDATA%\obs-studio\advance_obs_backups\<date>`. Run it again any time (new PC, moved folder, new capture card): your YouTube login is kept.
 
-Options for advanced use: `Install.bat --setups 2,3 --rec-dir D:\YT --clean-dir D:\Clean_Gameplay --capture "USB3 Video" --webcam "Logi C270 HD WebCam" --yes` (see the top of `install.py`).
+Options for advanced use: `Install.bat --setups 2,3 --rec-dir D:\YT --clean-dir D:\Clean_Gameplay --capture "USB3 Video" --webcam "Logi C270 HD WebCam" --mic webcam --kick-channel yourname --yes` (see the top of `install.py`). The mic is only in the Game scene (never on Intro / Outro / Break); `--mic` picks it: `webcam` (the webcam's own mic, default), `default`, or a mic's name.
 
 ### Your own branding
 
@@ -129,9 +147,10 @@ The game's sound comes from Game Capture, so the clean file has it too. Desktop 
 flowchart TD
   A[Start Streaming] --> B[Cut to Intro video]
   A --> C[YouTube live + Kick live<br/>one shared encode]
-  A --> D{Record clean gameplay too?<br/>30 s, default yes}
-  D -->|yes| E[Clean file starts<br/>its own encoder]
-  D -->|stream only| F[nothing recorded]
+  A --> D{Also save your gameplay?<br/>30 s, default stream + pure gameplay}
+  D -->|stream + pure gameplay| E[Clean file starts<br/>game picture + sound only, its own encoder]
+  D -->|only stream| F[no gameplay file]
+  A --> L[Live Chat dock finds the live<br/>YouTube broadcast: YouTube + Kick chat]
   B --> G[Intro ends: Game scene]
   G --> H[Ctrl+Alt+O / End Stream dock]
   H --> I[Outro plays]
@@ -169,20 +188,38 @@ flowchart TD
 
 ---
 
+## Live Chat dock
+
+*Docks → Live Chat* shows **YouTube chat (top) and Kick chat (bottom)** in one dock.
+
+- `intro_outro_controls.lua` starts a tiny local web server (`Live-Chat\chat_server.py`, `http://localhost:53691`, this PC only) when OBS loads. It stops by itself when OBS closes. YouTube only shows its chat inside a page that comes from a web address, not from a local file, which is why the server is needed.
+- **YouTube**: while you stream it checks your channel (`settings.json` → `youtube_channel`) every 15 s until it finds the live broadcast, then loads its chat. It reads YouTube only while you're live, plus once at start.
+- **Kick**: kick.com's own popout chat for `settings.json` → `kick_channel` (installer: `--kick-channel`).
+- Reading the chat needs no login. To write, you must be signed in to YouTube / Kick inside OBS. If the chat's *Sign in* button doesn't work there, reply from the YouTube / Kick site or app.
+- Resize: drag the bar between the two halves, or the dock's edge in OBS. ⇆ flips to side by side. Both are remembered.
+- Check it outside OBS: `python Live-Chat\chat_server.py check` prints what the dock would show. `http://localhost:53691/?v=VIDEO_ID` shows the chat of any live YouTube video. Log: `Live-Chat\chat_server.log`.
+
+---
+
 ## Folder
 
 ```
 Install.bat / install.py      the installer
-settings.json                 made by the installer: channel name, YouTube channel, Python path
+settings.json                 made by the installer: channel name, YouTube + Kick channel, Python path, mic
 obs-templates/                profile + scene collection templates (no keys, no logins)
 Intro-Outro/
   auto_intro_outro.lua        watcher: Intro ends -> game, Outro ends -> stop everything
-  intro_outro_controls.lua    Start/Stop events, Kick start/stop, the two questions, Ctrl+Alt+O
+  intro_outro_controls.lua    Start/Stop events, Kick start/stop, the two questions, Ctrl+Alt+O, starts the chat server
   ask_clean_record.py         the two popup windows (talks to OBS over its WebSocket)
   end_stream_dock.template.html   the End Stream dock (the installer fills in your WebSocket password)
   Add-Intro-Outro.bat/.ps1    drag any video on it: adds your intro + outro
+Live-Chat/
+  chat_server.py              local web server for the Live Chat dock (finds the live YouTube broadcast)
+  live_chat.html              the dock page: YouTube chat + Kick chat
+  live_chat_dock.html         what the OBS dock opens: waits for the server, then shows the chat
 Kick-Sync/ Twitch-Sync/ Stream-Sync/   title sync
 Overlays/ Break-Screens/      your graphics
+docs/                         screenshots for this README
 ```
 
 ---
@@ -198,6 +235,9 @@ Overlays/ Break-Screens/      your graphics
 | Clean file not created with NVENC | Source Record lists NVENC as a known issue. Double-click the game source → *Filters → Clean Recording* → Encoder: **x264** (strong CPU) or **QSV** (Intel iGPU, enable it in the BIOS). |
 | Kick doesn't go live | Paste the Kick key in the Aitum Multistream dock. In *Tools → Scripts* check that **Kick** is ticked under *Go live on*. |
 | Game heard twice (PC Game) | Keep Desktop Audio muted, or untick *Capture Audio* on Game Capture. |
+| Live Chat says "Starting live chat..." / "not running" | *Tools → Scripts*: is `intro_outro_controls.lua` loaded? Is `settings.json` → `python` right? Log: `Live-Chat\chat_server.log`. |
+| YouTube half stays empty while live | YouTube needs 10-60 s to mark the broadcast live. Check `settings.json` → `youtube_channel`, and run `python Live-Chat\chat_server.py check`. |
+| Live Chat dock is tiny or missing | *Docks → Live Chat* to show it, then drag its top edge. A connected YouTube account keeps its own dock layout per profile, so arrange it once in each setup. |
 
 ## Privacy
 

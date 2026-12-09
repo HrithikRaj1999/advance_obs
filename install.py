@@ -6,7 +6,8 @@
   pc   PC GAME   - games on this PC, captured directly (Game Capture). No capture card.
 
 Every setup gets the same features (Intro on start, Outro + auto stop, YouTube + Kick together,
-"Record clean gameplay too?", "Camera + mic or pure gameplay?", End Stream dock, Ctrl+Alt+O).
+"Stream + pure gameplay, or only stream?", "Camera + mic or pure gameplay?", End Stream dock,
+Live Chat dock (YouTube + Kick chat), Ctrl+Alt+O).
 
 Run Install.bat (it starts this file). Options, all optional:
   --setups ps5,pc         which setups (default: asks)
@@ -14,7 +15,10 @@ Run Install.bat (it starts this file). Options, all optional:
   --clean-dir D:\\Clean_Gameplay   clean gameplay files
   --capture "USB3 Video"  capture card name (default: found by itself)
   --webcam "Logi C270 HD WebCam"   webcam name (default: found by itself)
+  --mic webcam            OBS mic (Game scene only): webcam = the webcam's own mic (default),
+                          default = Windows' default mic, or a name, e.g. "Headset (JBL Live 770NC)"
   --brand "MY CHANNEL"    name shown on the popups      --youtube @handle   your YouTube channel
+  --kick-channel NAME     your Kick channel name, for the "Live Chat" dock (YouTube + Kick chat)
   --default ps5           which setup OBS opens with   --no-shortcuts      no desktop icons
   --yes                   take every default, ask nothing
   --obs-config DIR        write to another OBS config folder (testing)
@@ -263,6 +267,32 @@ def capture_audio_inputs():
               "Where-Object { $_.InstanceId -like '*{0.0.1.*' } | ForEach-Object { $_.FriendlyName }")
 
 
+def mic_inputs():
+    """{friendly name: OBS wasapi device_id} of the mics plugged in right now.
+    OBS's id is the endpoint id, lower case: SWD\\MMDEVAPI\\{0.0.1.00000000}.{GUID} -> {0.0.1.00000000}.{guid}"""
+    out = {}
+    for line in ps("Get-PnpDevice -PresentOnly -Class AudioEndpoint -Status OK -ErrorAction SilentlyContinue | "
+                   "Where-Object { $_.InstanceId -like '*{0.0.1.*' } | "
+                   "ForEach-Object { $_.FriendlyName + '|' + $_.InstanceId }"):
+        name, _, inst = line.partition("|")
+        if name and inst:
+            out.setdefault(name, inst.rsplit("\\", 1)[-1].lower())
+    return out
+
+
+def pick_mic(want, webcam, mics):
+    """(name, device_id) for the OBS mic. want: 'webcam', 'default' or (part of) a mic's name."""
+    want = (want or "webcam").strip()
+    if want.lower() == "default":
+        return "Windows default mic", "default"
+    if want.lower() == "webcam":
+        hit = next((n for n in mics if webcam and webcam.lower() in n.lower()), None)
+    else:
+        hit = next((n for n in mics if n.lower() == want.lower()), None) or \
+              next((n for n in mics if want.lower() in n.lower()), None)
+    return (hit, mics[hit]) if hit else (None, "default")
+
+
 # ------------------------------------------------------------------------------------------ encoders
 def pick_encoders(gpus):
     up = [g.upper() for g in gpus]
@@ -375,6 +405,22 @@ def build_collection(setup, names, paths, devices, clean_kind):
         # muted so the game is not heard twice on stream (unmute it for Discord/music if you want)
         game["settings"]["capture_audio"] = True
         d["DesktopAudioDevice1"]["muted"] = True
+    # Mic only in the Game scene: no mic on Intro, Outro or Break. A global Mic/Aux channel is heard in
+    # every scene, so it becomes a normal "Mic" source inside "Game" (OBS plays it only while Game is live).
+    mic = d.pop("AuxAudioDevice1", None)
+    if mic:
+        mic["name"] = "Mic"
+        mic["settings"]["device_id"] = devices.get("mic_id") or "default"
+        d["sources"].append(mic)
+        for s in d["sources"]:
+            if s["id"] == "scene" and s["name"] == "Game":
+                items = s["settings"]["items"]
+                new_id = max([i["id"] for i in items] + [s["settings"].get("id_counter", 0)]) + 1
+                item = json.loads(json.dumps(items[0]))   # same layout keys as the other items
+                item.update({"name": "Mic", "source_uuid": mic["uuid"], "visible": True, "locked": False,
+                             "id": new_id})
+                items.append(item)
+                s["settings"]["id_counter"] = new_id
     d["sources"] = [s for s in d["sources"] if s["name"] != remove]
     for s in d["sources"]:
         if s["id"] == "scene":
@@ -425,8 +471,10 @@ def main():
     ap.add_argument("--clean-dir")
     ap.add_argument("--capture")
     ap.add_argument("--webcam")
+    ap.add_argument("--mic")
     ap.add_argument("--brand")
     ap.add_argument("--youtube")
+    ap.add_argument("--kick-channel")
     ap.add_argument("--default")
     ap.add_argument("--no-shortcuts", action="store_true")
     ap.add_argument("--yes", action="store_true")
@@ -542,6 +590,9 @@ def main():
     youtube = a.youtube if a.youtube is not None else ask(
         "   Your YouTube channel (@handle or UC... id, Enter = skip)", old.get("youtube_channel") or "-", auto)
     youtube = "" if youtube.strip() in ("-", "") else youtube.strip()
+    kick_ch = a.kick_channel if a.kick_channel is not None else ask(
+        "   Your Kick channel name, for the Live Chat dock (Enter = skip)", old.get("kick_channel") or "-", auto)
+    kick_ch = "" if kick_ch.strip() in ("-", "") else kick_ch.strip()
 
     # ---- devices
     ids = video_devices()
@@ -565,7 +616,14 @@ def main():
         ok("webcam: %s" % webcam)
     else:
         warn("no webcam found - the webcam is hidden in the Game scene")
-    devices = {"capture": capture, "capture_audio": cap_audio, "webcam": webcam, "ids": ids}
+    mic_want = a.mic or old.get("mic") or "webcam"
+    mic_name, mic_id = pick_mic(mic_want, webcam, mic_inputs())
+    if mic_name:
+        ok("mic: %s  (Game scene only; no mic on Intro / Outro / Break)" % mic_name)
+    else:
+        warn("mic '%s' not found - using the Windows default mic. Change it in OBS: double-click 'Mic'."
+             % mic_want)
+    devices = {"capture": capture, "capture_audio": cap_audio, "webcam": webcam, "ids": ids, "mic_id": mic_id}
 
     # ---- intro / outro videos
     intro, outro = find_video("Intro"), find_video("Outro")
@@ -671,9 +729,16 @@ def main():
     except ValueError:
         docks = []
     old_dock = next((x for x in docks if x.get("title") == "End Stream"), None)
-    docks = [x for x in docks if x.get("title") != "End Stream"]
+    old_chat = next((x for x in docks if x.get("title") == "Live Chat"), None)
+    docks = [x for x in docks if x.get("title") not in ("End Stream", "Live Chat")]
     docks.append({"title": "End Stream", "url": dock_url,
                   "uuid": (old_dock or {}).get("uuid") or uuid.uuid4().hex})
+    # Live Chat: YouTube chat (top) + Kick chat (bottom). The dock opens a local file that waits for
+    # Live-Chat\chat_server.py (started by intro_outro_controls.lua) and then loads http://localhost:53691
+    chat_url = "file:///" + urllib.parse.quote(os.path.join(HERE, "Live-Chat", "live_chat_dock.html")
+                                               .replace("\\", "/"), safe="/:")
+    docks.append({"title": "Live Chat", "url": chat_url,
+                  "uuid": (old_chat or {}).get("uuid") or uuid.uuid4().hex})
     gtxt = ini_set(gtxt, "BasicWindow", "ExtraBrowserDocks", json.dumps(docks))
     first = {"1": "god", "2": "ps5", "3": "pc"}.get(a.default or "", a.default or "")
     first = first if first in chosen else chosen[0]
@@ -682,12 +747,14 @@ def main():
                      ("SceneCollection", st["title"]), ("SceneCollectionFile", st["dir"] + ".json")):
         gtxt = ini_set(gtxt, "Basic", key, val)
     write_text(gpath, gtxt, bom=gbom)
-    ok("End Stream dock added; OBS opens with '%s'" % st["title"])
+    ok("End Stream + Live Chat docks added (Live Chat: YouTube%s); OBS opens with '%s'"
+       % (" + Kick '%s'" % kick_ch if kick_ch else ", Kick needs --kick-channel", st["title"]))
 
     # settings.json for the scripts
     write_text(SETTINGS, json.dumps({"brand": brand, "youtube_channel": youtube, "python": pythonw,
                                      "setups": ",".join(str(ORDER.index(k) + 1) for k in chosen),
-                                     "rec_dir": rec_dir, "clean_dir": clean_dir}, indent=2) + "\n")
+                                     "rec_dir": rec_dir, "clean_dir": clean_dir, "mic": mic_want,
+                                     "kick_channel": kick_ch}, indent=2) + "\n")
     ok("settings.json (channel name, YouTube channel, Python)")
 
     # desktop shortcuts: one icon per setup
@@ -715,7 +782,8 @@ def main():
     if needs_card:
         say("   e) PS5: Settings > System > HDMI: HDCP OFF, Video Output 1080p, HDR off, RGB Range Full.")
         say("      No picture? Double-click 'Capture Card' in OBS and pick your card + its audio.")
-    say("\nDone. Start Streaming = Intro > game > YouTube + Kick live + 'Record clean gameplay too?'.")
+    say("\nDone. Start Streaming = Intro > game > YouTube + Kick live + 'Stream + pure gameplay, or only stream?'.")
+    say("Live Chat dock (Docks > Live Chat) = YouTube chat on top, Kick chat below.")
     say("End with Ctrl+Alt+O (or the End Stream dock) = Outro, then everything stops by itself.")
     return 0
 
