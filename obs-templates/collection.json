@@ -938,7 +938,7 @@
                     {
                         "name": "Socials",
                         "source_uuid": "5071b6ce-29c2-46a3-bc3b-0b70de6e5c84",
-                        "visible": true,
+                        "visible": false,
                         "locked": false,
                         "rot": 0.0,
                         "scale_ref": {
@@ -1012,11 +1012,11 @@
                         "group_item_backup": false,
                         "pos": {
                             "x": 1408.0,
-                            "y": 672.0
+                            "y": 752.0
                         },
                         "pos_rel": {
                             "x": 0.8296296296296296,
-                            "y": 0.24444444444444444
+                            "y": 0.3925925925925926
                         },
                         "scale": {
                             "x": 1.0,

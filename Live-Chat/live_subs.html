@@ -1,9 +1,10 @@
 <!doctype html>
-<!-- ADVANCE OBS - "Live Subs" ON THE STREAM: a Browser source in the Game scene, just above the webcam
-     (over the socials line). YouTube subscribers + Kick followers (+ Kick paid subs once you have any),
-     live from chat_server.py (http://localhost:53691/live.json, started by OBS's scripts).
-     A new sub / follower pops a green "+1" next to the number for a few seconds.
-     Nothing shows until the numbers are known (the page is see-through).
+<!-- ADVANCE OBS - "Live Subs" ON THE STREAM: a Browser source in the Game scene, resting on the top edge of
+     the webcam border. ONE line: your socials banner (?socials=1 = Overlays\socials.png) + YouTube subscribers
+     + Kick followers (+ Kick paid subs once you have any), live from chat_server.py
+     (http://localhost:53691/live.json, started by OBS's scripts). A new sub / follower pops a green "+1".
+     The line sits at the right edge and shrinks to fit the source's width. The page is see-through; a count
+     shows once it is known.
      Testing: ?port=53692 (a test copy of the server), ?kick=CHANNEL (any Kick channel), ?demo=1 (fake numbers). -->
 <html lang="en">
 <head>
@@ -17,6 +18,7 @@
          text-shadow: 2px 2px 0 #4a4a55, 0 0 6px rgba(0,0,0,.85); }
   #row.on { opacity:1; }
   .it { position:relative; display:flex; align-items:center; gap:8px; }
+  #soc { height:56px; flex:none; margin-right:-8px; position:relative; top:5px; }   /* socials.png: 460x56, own shadow; its text sits high */
   .it[hidden] { display:none; }
   .logo { width:34px; height:24px; flex:none; filter:drop-shadow(0 0 3px rgba(0,0,0,.8)); }
   .n { font-variant-numeric:tabular-nums; display:inline-block; }
@@ -31,6 +33,7 @@
 </head>
 <body>
 <div id="row">
+  <img id="soc" alt="" hidden>
   <div id="yt" class="it" hidden>
     <svg class="logo" viewBox="0 0 34 24"><rect width="34" height="24" rx="7" fill="#ff0033"/><path d="M13.5 6.5 23 12l-9.5 5.5z" fill="#fff"/></svg>
     <span id="ytn" class="n"></span><span class="l">subscribers</span><span class="plus"></span>
@@ -52,7 +55,14 @@
   const $ = (id) => document.getElementById(id);
   const has = (n) => n !== null && n !== undefined;
   const fmt = (n) => Number(n).toLocaleString("en-US");
-  let rev = null;
+  let rev = null, last = {};
+
+  // your socials banner in the same line (Overlays\socials.png next to this folder)
+  if (params.get("socials")) {
+    $("soc").onload = () => { $("soc").hidden = false; show(last); };
+    $("soc").onerror = () => $("soc").remove();
+    $("soc").src = "../Overlays/socials.png";
+  }
 
   // one number: show it; when it went up, pulse it and pop "+N" for a few seconds
   function setItem(id, n, text) {
@@ -71,10 +81,12 @@
   }
 
   function show(s) {
+    last = s;
     setItem("yt", s.yt_subs, s.yt_subs_exact ? "" : s.yt_subs_text);   // YouTube rounds above 1,000
     setItem("kf", s.kick_followers);
     setItem("ks", s.kick_subs > 0 ? s.kick_subs : null);                // paid subs: only once there are some
-    const row = $("row"), any = !$("yt").hidden || !$("kf").hidden;
+    const row = $("row"), soc = $("soc");
+    const any = !$("yt").hidden || !$("kf").hidden || (soc && !soc.hidden);
     row.classList.toggle("on", any);
     row.style.transform = "";                                            // too wide for the box: shrink to fit
     const room = window.innerWidth - 20, w = row.scrollWidth;
