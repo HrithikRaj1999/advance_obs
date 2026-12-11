@@ -1,4 +1,4 @@
-"""ADVANCE OBS - "Live Chat" dock: YouTube live chat (top) + Kick chat (bottom) in one OBS dock.
+"""ADVANCE OBS - "Live Chat" dock: YouTube live chat + Kick chat + live viewer / sub counts in one OBS dock.
 
 Why a tiny local web server: YouTube only shows its live chat inside another page when that page comes
 from a real web address and says so (embed_domain=localhost). A local file is refused (blank chat).
@@ -8,24 +8,37 @@ The OBS dock opens Live-Chat\\live_chat_dock.html (a local file); it waits for t
 Started hidden by intro_outro_controls.lua when OBS loads its scripts. It quits by itself when OBS
 closes. Only one copy runs: if the port is taken it is already running and this copy just exits.
 
-YouTube half: follows your live broadcast by itself. While OBS is streaming it asks YouTube what is
+YouTube chat: follows your live broadcast by itself. While OBS is streaming it asks YouTube what is
 live/upcoming on your channel (the same check as Stream-Sync\\stream_sync.py, settings.json
 "youtube_channel") every 15 s until found, then every 5 min. When OBS is not streaming, YouTube is
-asked only once (when the server starts), so nothing is fetched in the background.
-Kick half: kick.com's own popout chat for settings.json "kick_channel" (your Kick channel name).
+asked only once (when the server starts).
+Kick chat: kick.com's own popout chat for settings.json "kick_channel" (your Kick channel name).
 
-    python chat_server.py          run it (normally OBS does this)
-    python chat_server.py check    print what the dock would show right now, then exit
-Test page with any live YouTube video: http://localhost:53691/?v=VIDEO_ID
+Viewers (the eye in each chat's header), every 10 s while OBS is streaming:
+  YouTube = YouTube's own exact "watching now" number of your live broadcast
+  Kick    = Kick's viewer count (Kick's API when Kick-Sync\\kick_app.json is set up, else kick.com's page)
+"Live Subs": YouTube subscribers (public number: exact under 1,000, rounded by YouTube above), Kick
+followers, Kick paid subs (needs Kick-Sync\\kick_app.json). Every 10-60 s while streaming, every 10 min
+otherwise. "+N this stream" = new ones since Start Streaming. Kick's API is used with the app's own
+id/secret only (an app token kept in memory); your Kick login (kick_tokens.json) is not touched.
+
+    python chat_server.py                    run it (normally OBS does this)
+    python chat_server.py --port 53692       a 2nd copy for testing (OBS's copy keeps running)
+    python chat_server.py check [VIDEO_ID]   print what the dock would show right now, then exit
+Test page: http://localhost:53691/?v=VIDEO_ID&kick=CHANNEL  (any live YouTube video / Kick channel)
 Only the Python standard library is used.
 """
-import http.server, importlib.util, json, os, re, subprocess, sys, threading, time
+import http.server, importlib.util, json, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PORT = 53691
 PAGE = os.path.join(HERE, "live_chat.html")
 LOG_FILE = os.path.join(HERE, "chat_server.log")
+VIEWERS_EVERY = 10       # s, while streaming: YouTube + Kick "watching now" (and Kick followers / subs)
+SUBS_EVERY = 60          # s, while streaming: YouTube subscribers
+IDLE_EVERY = 600         # s, when not streaming: subs / followers
+STARTED = time.strftime("%Y%m%d%H%M%S")
 
 
 def log(msg):
@@ -42,6 +55,20 @@ def log(msg):
         print(line, flush=True)
     except Exception:  # pythonw: no console
         pass
+
+
+NOTES = {}
+
+
+def note(key, msg):
+    """Log a problem once (not every 10 s); msg "" = that part works again."""
+    if msg and NOTES.get(key) != msg:
+        log(msg)
+    NOTES[key] = msg
+
+
+def short(e):
+    return "%s: %s" % (type(e).__name__, str(e)[:150])
 
 
 def load_settings():
@@ -68,11 +95,246 @@ def kick_channel():
 
 stream_sync = load_module("stream_sync", os.path.join(ROOT, "Stream-Sync", "stream_sync.py"))   # youtube_live()
 acr = load_module("ask_clean_record", os.path.join(ROOT, "Intro-Outro", "ask_clean_record.py"))  # OBS client
+try:
+    kick_sync = load_module("kick_sync", os.path.join(ROOT, "Kick-Sync", "kick_sync.py"))         # Kick API helper
+except Exception:
+    kick_sync = None
 
 STATE = {"video_id": "", "state": "offline", "title": "", "streaming": False}
+STATS = {"yt_viewers": None, "kick_viewers": None, "kick_live": False,
+         "yt_subs": None, "yt_subs_text": "", "yt_subs_exact": False,
+         "kick_followers": None, "kick_subs": None,
+         "start": {}}   # the sub / follower counts when this stream started (for "+N this stream")
 LOCK = threading.Lock()
 
 
+# ---------------------------------------------------------------- viewers + subs
+YT = {"client": "2.20261209.09.00"}   # YouTube's web client version, refreshed from YouTube's own pages
+UNITS = {"": 1, "K": 1_000, "M": 1_000_000, "B": 1_000_000_000}
+
+
+def get_json(url, body=None, headers=None, timeout=15):
+    h = {"User-Agent": stream_sync.UA, "Accept": "application/json", "Accept-Language": "en-US,en;q=0.9"}
+    h.update(headers or {})
+    with urllib.request.urlopen(urllib.request.Request(url, data=body, headers=h), timeout=timeout) as r:
+        return json.loads(r.read())
+
+
+def find_key(o, key):
+    """The first value of `key` anywhere inside YouTube's nested JSON."""
+    if isinstance(o, dict):
+        if key in o:
+            return o[key]
+        o = list(o.values())
+    if isinstance(o, list):
+        for v in o:
+            r = find_key(v, key)
+            if r is not None:
+                return r
+    return None
+
+
+def youtube_viewers(video_id):
+    """People watching the live broadcast right now (YouTube's exact number), or None when it isn't live."""
+    body = json.dumps({"context": {"client": {"clientName": "WEB", "clientVersion": YT["client"], "hl": "en", "gl": "US"}},
+                       "videoId": video_id}).encode()
+    try:   # the same call YouTube's own watch page makes to update its "watching now"
+        d = get_json("https://www.youtube.com/youtubei/v1/updated_metadata?prettyPrint=false", body,
+                     {"Content-Type": "application/json", "Origin": "https://www.youtube.com"})
+        r = find_key(find_key(d, "updateViewershipAction") or {}, "videoViewCountRenderer")
+        if isinstance(r, dict):
+            n = str(r.get("originalViewCount") or "")
+            return int(n) if r.get("isLive") and n.isdigit() else None
+    except Exception as e:
+        note("ytv", "YouTube viewers: %s - using the watch page" % short(e))
+    html = stream_sync.fetch("https://www.youtube.com/watch?v=" + urllib.parse.quote(video_id)).decode("utf-8", "replace")
+    m = re.search(r'"videoViewCountRenderer":\{"viewCount":\{"runs":\[\{"text":"([\d,. ]+)"\},\{"text":" watching', html)
+    return int(re.sub(r"\D", "", m.group(1))) if m else None
+
+
+def youtube_subs():
+    """(number, text as YouTube shows it, exact?) from your channel page, or None."""
+    if not stream_sync.LIVE_URL:
+        return None
+    html = stream_sync.fetch(stream_sync.LIVE_URL.rsplit("/live", 1)[0]).decode("utf-8", "replace")
+    v = re.search(r'"INNERTUBE_CLIENT_VERSION":"([\d.]+)"', html)
+    if v:
+        YT["client"] = v.group(1)
+    m = re.search(r'"content":"([\d.,]+)\s?([KMB]?) subscribers?"', html)
+    if not m:
+        return None   # hidden subscriber count, or YouTube changed its page
+    n = int(round(float(m.group(1).replace(",", "")) * UNITS[m.group(2)]))
+    return n, m.group(1) + m.group(2), not m.group(2)
+
+
+KICK = {"token": "", "until": 0.0, "retry": 0.0}
+
+
+def kick_app_token(renew=False):
+    """An app token from Kick-Sync\\kick_app.json (the app's own id/secret), kept in memory only."""
+    if kick_sync is None:
+        return ""
+    now = time.time()
+    if KICK["token"] and KICK["until"] > now and not renew:
+        return KICK["token"]
+    if now < KICK["retry"]:
+        return ""
+    try:
+        cid, sec = kick_sync.app_creds()
+    except SystemExit:
+        KICK["retry"] = now + 3600   # no Kick app set up: kick.com's page is used instead
+        return ""
+    st, res = kick_sync.api("POST", kick_sync.ID_HOST + "/oauth/token", {
+        "grant_type": "client_credentials", "client_id": cid, "client_secret": sec}, form=True)
+    if st != 200 or not (res or {}).get("access_token"):
+        note("ktok", "Kick app token refused (HTTP %s) - Kick viewers come from kick.com's page" % st)
+        KICK.update(token="", retry=now + 600)
+        return ""
+    note("ktok", "")
+    KICK.update(token=res["access_token"], until=now + int(res.get("expires_in") or 3600) - 120)
+    return KICK["token"]
+
+
+def kick_official(slug):
+    """Kick's API: the channel (stream.is_live, stream.viewer_count, active_subscribers_count), or None."""
+    for renew in (False, True):
+        tok = kick_app_token(renew)
+        if not tok:
+            return None
+        st, res = kick_sync.api("GET", kick_sync.API_HOST + "/public/v1/channels?" + urllib.parse.urlencode({"slug": slug}),
+                                headers={"Authorization": "Bearer " + tok})
+        if st == 401:
+            continue
+        if st != 200:
+            note("kapi", "Kick API: HTTP %s" % st)
+            return None
+        note("kapi", "")
+        return ((res or {}).get("data") or [None])[0]
+    return None
+
+
+def num(v):
+    """Kick sends some counts as text ("1726294"): -> int, or None."""
+    return int(v) if isinstance(v, int) or (isinstance(v, str) and v.isdigit()) else None
+
+
+def kick_stats(slug):
+    """Kick: dict(live, viewers, followers, subs). A part that can't be read is left out."""
+    out = {}
+    try:   # kick.com's own channel data (the only place with the follower count)
+        p = get_json("https://kick.com/api/v2/channels/" + urllib.parse.quote(slug))
+        ls = p.get("livestream") or {}
+        out.update(live=bool(ls.get("is_live")), viewers=num(ls.get("viewer_count")))
+        if num(p.get("followers_count")) is not None:
+            out["followers"] = num(p["followers_count"])
+        note("kpage", "")
+    except Exception as e:
+        note("kpage", "kick.com channel page: " + short(e))
+    try:   # Kick's API: viewers + paid subs
+        c = kick_official(slug)
+        if c:
+            s = c.get("stream") or {}
+            out.update(live=bool(s.get("is_live")), viewers=num(s.get("viewer_count")))
+            if num(c.get("active_subscribers_count")) is not None:
+                out["subs"] = num(c["active_subscribers_count"])
+    except Exception as e:
+        note("kapi", "Kick API: " + short(e))
+    if "live" in out and not out["live"]:
+        out["viewers"] = None
+    elif "live" in out and out["viewers"] is None:
+        out["viewers"] = 0
+    return out
+
+
+def put_kick(into, k):
+    if "live" in k:
+        into.update(kick_live=k["live"], kick_viewers=k["viewers"])
+    if "followers" in k:
+        into["kick_followers"] = k["followers"]
+    if "subs" in k:
+        into["kick_subs"] = k["subs"]
+
+
+def stats_watcher():
+    """Keeps STATS fresh: viewers every 10 s while streaming, subs / followers 10 s - 10 min."""
+    slug = kick_channel()
+    was, last_view, last_subs = False, 0.0, 0.0
+    first = True
+    while True:
+        with LOCK:
+            streaming, vid, yt_live = STATE["streaming"], STATE["video_id"], STATE["state"] == "live"
+        now, new = time.time(), {}
+        if streaming and not was:
+            with LOCK:
+                STATS["start"] = {}      # count new subs from this Start Streaming
+            last_view = last_subs = 0.0
+        elif was and not streaming:
+            new.update(yt_viewers=None, kick_viewers=None, kick_live=False)
+            last_subs = now              # the next idle check in 10 min
+        was = streaming
+        if streaming and now - last_view >= VIEWERS_EVERY:
+            last_view = now
+            if vid and yt_live:
+                try:
+                    new["yt_viewers"] = youtube_viewers(vid)
+                    note("ytv", "")
+                except Exception as e:
+                    note("ytv", "YouTube viewers: " + short(e))
+            else:
+                new["yt_viewers"] = None
+            if slug:
+                put_kick(new, kick_stats(slug))
+        if now - last_subs >= (SUBS_EVERY if streaming else IDLE_EVERY):
+            last_subs = now
+            try:
+                y = youtube_subs()
+                if y:
+                    new.update(yt_subs=y[0], yt_subs_text=y[1], yt_subs_exact=y[2])
+                note("yts", "" if y else "YouTube subscribers: not shown on the channel page")
+            except Exception as e:
+                note("yts", "YouTube subscribers: " + short(e))
+            if slug and not streaming:
+                put_kick(new, kick_stats(slug))
+        with LOCK:
+            STATS.update(new)
+            if streaming:
+                start = STATS["start"]
+                for key in ("kick_followers", "kick_subs"):
+                    if key not in start and STATS[key] is not None:
+                        start[key] = STATS[key]
+                if "yt_subs" not in start and STATS["yt_subs"] is not None and STATS["yt_subs_exact"]:
+                    start["yt_subs"] = STATS["yt_subs"]
+            if first and (new.get("yt_subs") is not None or new.get("kick_followers") is not None):
+                first = False
+                log("counts: YouTube %s subscribers, Kick %s followers / %s subs (Kick API %s)" % (
+                    STATS["yt_subs_text"] or "?", STATS["kick_followers"], STATS["kick_subs"],
+                    "on" if KICK["token"] else "off - kick.com page only"))
+        time.sleep(1)
+
+
+TEST = {}
+TEST_LOCK = threading.Lock()
+
+
+def test_stats(vid, slug):
+    """?v=VIDEO_ID / ?kick=CHANNEL on the test page: that video's / channel's numbers (asked at most every 10 s)."""
+    with TEST_LOCK:
+        t, s = TEST.get((vid, slug), (0.0, {}))
+        if time.time() - t >= VIEWERS_EVERY:
+            s = {"start": {}}
+            if vid:
+                try:
+                    s["yt_viewers"] = youtube_viewers(vid)
+                except Exception as e:
+                    note("ytv", "YouTube viewers (test): " + short(e))
+            if slug:
+                s.update(kick=slug, kick_live=False, kick_viewers=None, kick_followers=None, kick_subs=None)
+                put_kick(s, kick_stats(slug))
+            TEST[(vid, slug)] = (time.time(), s)
+        return s
+
+
+# ---------------------------------------------------------------- the YouTube broadcast
 def obs_running():
     try:
         out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq obs64.exe", "/NH"], capture_output=True,
@@ -151,6 +413,7 @@ def watcher():
         time.sleep(5)
 
 
+# ---------------------------------------------------------------- the web server
 class Handler(http.server.BaseHTTPRequestHandler):
     def _send(self, code, body, ctype):
         data = body.encode("utf-8") if isinstance(body, str) else body
@@ -163,7 +426,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        path = self.path.split("?", 1)[0]
+        path, _, query = self.path.partition("?")
         if path in ("/", "/index.html"):
             try:
                 page = open(PAGE, encoding="utf-8").read()
@@ -175,7 +438,17 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == "/live.json":
             with LOCK:
                 s = dict(STATE)
+                s.update(STATS)
+                s["start"] = dict(STATS["start"])
             s["kick"] = kick_channel()
+            try:   # a new server or an edited page: the open dock reloads itself
+                s["rev"] = "%s-%d" % (STARTED, os.path.getmtime(PAGE))
+            except OSError:
+                s["rev"] = STARTED
+            q = urllib.parse.parse_qs(query)
+            tv, tk = (q.get("v") or [""])[0].strip(), (q.get("kick") or [""])[0].strip().lower()
+            if (tv or tk) and re.fullmatch(r"[\w-]{0,64}", tv) and re.fullmatch(r"[\w-]{0,64}", tk):
+                s.update(test_stats(tv, tk))
             return self._send(200, json.dumps(s), "application/json")
         if path == "/ping":
             return self._send(200, "ok", "text/plain")
@@ -190,18 +463,35 @@ class Server(http.server.ThreadingHTTPServer):
     daemon_threads = True
 
 
+def check(argv):
+    vid, state, title = look_up_youtube()
+    print("YouTube:", "%s %s '%s'" % (state, vid, title) if vid else "nothing live/upcoming on the channel")
+    vid = argv[2] if len(argv) > 2 else (vid if state == "live" else "")
+    if vid:
+        print("  watching now (%s): %s" % (vid, youtube_viewers(vid)))
+    y = youtube_subs()
+    print("  subscribers:", "%s (%s)" % (y[1], "exact" if y[2] else "rounded by YouTube") if y else "?")
+    slug = kick_channel()
+    print("Kick   :", slug or "(settings.json has no kick_channel)")
+    if slug:
+        k = kick_stats(slug)
+        print("  live: %s, watching now: %s, followers: %s, paid subs: %s (Kick API %s)" % (
+            k.get("live"), k.get("viewers"), k.get("followers"), k.get("subs", "?"),
+            "on" if KICK["token"] else "off"))
+    return 0
+
+
 def main(argv):
     if len(argv) > 1 and argv[1] == "check":
-        vid, state, title = look_up_youtube()
-        print("YouTube:", "%s %s '%s'" % (state, vid, title) if vid else "nothing live/upcoming on the channel")
-        print("Kick   :", kick_channel() or "(settings.json has no kick_channel)")
-        return 0
+        return check(argv)
+    port = int(argv[argv.index("--port") + 1]) if "--port" in argv else PORT
     try:
-        srv = Server(("127.0.0.1", PORT), Handler)
+        srv = Server(("127.0.0.1", port), Handler)
     except OSError:
         return 0   # already running
-    log("chat server on http://localhost:%d (YouTube + Kick '%s')" % (PORT, kick_channel()))
+    log("chat server on http://localhost:%d (YouTube + Kick '%s', viewers + subs)" % (port, kick_channel()))
     threading.Thread(target=watcher, daemon=True).start()
+    threading.Thread(target=stats_watcher, daemon=True).start()
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

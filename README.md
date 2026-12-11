@@ -23,7 +23,7 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
 - **Start Recording** → a window asks **"Camera + mic or pure gameplay?"** (no answer in 20 s = pure gameplay).
   - Camera + mic = the normal OBS recording (game + cam + mic + overlays).
   - Pure gameplay = only the clean file is kept. If the clean file can't start (no picture), the camera recording carries on, so nothing is lost.
-- **Live Chat dock**: your **YouTube live chat on top, Kick chat below**, live inside OBS. The YouTube half finds your live broadcast by itself after Start Streaming. Drag the bar between them to resize, or click ⇆ to put them side by side.
+- **Live Chat dock**: your **YouTube live chat on top, Kick chat below**, live inside OBS. The YouTube half finds your live broadcast by itself after Start Streaming. Each chat's header shows an **eye 👁 with how many people are watching right now** on that platform (updates every 10 s). A third part, **Live Subs**, shows your YouTube subscribers, Kick followers and Kick subs, with **"+N this stream"**. Drag the bars between them to resize, or click ⇆ to put them side by side.
 - **Stop Streaming / Stop Recording** (OBS's own buttons, nothing extra) → the Outro plays first → stream and recording stop by themselves, on every platform. **Ctrl + Alt + O** does the same. Press Stop again during the Outro to stop at once.
 - Stopped a recording by hand before the Outro? A copy with the Outro added is saved next to it (needs ffmpeg).
 - **Title sync** (optional): your live YouTube title + #hashtags are copied to Kick (and Twitch).
@@ -36,11 +36,14 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
 
 ```
 ┌ Live Chat (OBS dock) ──────────────┐
-│ ● YouTube                LIVE   ⇆ │   YouTube live chat (finds your live broadcast by itself)
-│   ...                              │
+│ ● YouTube  👁 128        LIVE   ⇆ │   YouTube live chat (finds your live broadcast by itself)
+│   ...                              │   👁 = watching on YouTube right now
 ├──────────── drag to resize ────────┤
-│ ● Kick               yourchannel   │   Kick chat (kick.com popout chat)
-│   ...                              │
+│ ● Kick  👁 23     LIVE yourchannel │   Kick chat (kick.com popout chat)
+│   ...                              │   👁 = watching on Kick right now
+├────────────────────────────────────┤
+│ ● Live Subs                +3 NEW │   YouTube subscribers, Kick followers + subs
+│  YOUTUBE 1,204     KICK 310  12    │   "+N this stream" under each number
 └────────────────────────────────────┘
 ```
 
@@ -203,15 +206,17 @@ It stops at once instead, with no Outro:
 
 ## Live Chat dock
 
-*Docks → Live Chat* shows **YouTube chat (top) and Kick chat (bottom)** in one dock.
+*Docks → Live Chat* shows **YouTube chat (top), Kick chat (below) and Live Subs** in one dock.
 
 - `intro_outro_controls.lua` starts a tiny local web server (`Live-Chat\chat_server.py`, `http://localhost:53691`, this PC only) when OBS loads. It stops by itself when OBS closes. YouTube only shows its chat inside a page that comes from a web address, not from a local file, which is why the server is needed.
 - **YouTube**: while you stream it checks your channel (`settings.json` → `youtube_channel`) every 15 s until it finds the live broadcast, then loads its chat. It reads YouTube only while you're live, plus once at start.
 - **Kick**: kick.com's own popout chat for `settings.json` → `kick_channel` (installer: `--kick-channel`).
+- **👁 Viewers** (in each chat's header): how many people watch right now, every 10 s while you stream. YouTube's number is YouTube's own exact "watching now". Kick's comes from Kick's API when `Kick-Sync\kick_app.json` is set up (title sync), otherwise from kick.com's channel page. A number that goes up flashes green, down flashes red. "–" = not live.
+- **Live Subs**: YouTube subscribers (YouTube's public number: exact under 1,000, rounded above, e.g. 1.2K), Kick followers, and Kick paid subs (needs `Kick-Sync\kick_app.json`). Under each: **+N this stream** (new since Start Streaming), and the header shows the total **+N NEW**. Checked every 10-60 s while you stream, every 10 min otherwise. No login is used: Kick's API is asked with your Kick app's own id only, your Kick login is not touched.
 - Reading the chat needs no login. To write, you must be signed in to YouTube / Kick inside OBS. If the chat's *Sign in* button doesn't work there, reply from the YouTube / Kick site or app.
-- Resize: drag the bar between the two halves, or the dock's edge in OBS. ⇆ flips to side by side. Both are remembered.
+- Resize: drag the bars between the parts, or the dock's edge in OBS. ⇆ flips to side by side (YouTube | Kick | Live Subs). Both are remembered. After an update the open dock reloads itself.
 - Live Chat replaces the two docks OBS adds after *Connect Account*: the **YouTube Live Control Panel** and OBS's own YouTube **Chat**. The installer hides them. If they come back after you connect YouTube in a setup, close them with their **X**, or show them again from the *Docks* menu.
-- Check it outside OBS: `python Live-Chat\chat_server.py check` prints what the dock would show. `http://localhost:53691/?v=VIDEO_ID` shows the chat of any live YouTube video. Log: `Live-Chat\chat_server.log`.
+- Check it outside OBS: `python Live-Chat\chat_server.py check` prints what the dock would show (broadcast, viewers, subs). `http://localhost:53691/?v=VIDEO_ID&kick=CHANNEL` shows the chat + viewer counts of any live YouTube video / Kick channel. Log: `Live-Chat\chat_server.log`.
 
 ---
 
@@ -228,8 +233,8 @@ Intro-Outro/
   stop_with_outro.py          makes OBS's Stop Streaming / Stop Recording button play the Outro first
   Add-Intro-Outro.bat/.ps1    drag any video on it: adds your intro + outro
 Live-Chat/
-  chat_server.py              local web server for the Live Chat dock (finds the live YouTube broadcast)
-  live_chat.html              the dock page: YouTube chat + Kick chat
+  chat_server.py              local web server for the Live Chat dock (finds the live YouTube broadcast, viewers, subs)
+  live_chat.html              the dock page: YouTube chat + Kick chat (with 👁 viewers) + Live Subs
   live_chat_dock.html         what the OBS dock opens: waits for the server, then shows the chat
 Kick-Sync/ Twitch-Sync/ Stream-Sync/   title sync
 Overlays/ Break-Screens/      your graphics

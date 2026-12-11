@@ -1,75 +1,144 @@
 <!doctype html>
 <!-- ADVANCE OBS - Live Chat dock page, served by chat_server.py at http://localhost:53691/
-     Top: YouTube live chat (follows your live broadcast by itself). Bottom: Kick chat.
-     Drag the bar in the middle to change the split; the button in the YouTube bar flips it to side by side.
-     Both are remembered. ?v=VIDEO_ID forces a YouTube video, ?layout=side|stacked the layout (testing). -->
+     YouTube live chat + Kick chat + "Live Subs". The eye in each chat's header = people watching right now
+     (updates every 10 s while you stream). Live Subs = YouTube subscribers, Kick followers + paid subs,
+     with "+N this stream". Drag the bars between the parts to resize; the button in the YouTube bar
+     flips one-above-the-other / side by side. Both are remembered.
+     Testing: ?v=VIDEO_ID (any live YouTube video), ?kick=CHANNEL (any Kick channel), ?layout=side|stacked. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Live Chat</title>
 <style>
-  :root { --bg:#0e0f14; --panel:#171922; --line:#2a2d3a; --fg:#eef0f6; --dim:#8b8fa3; --yt:#ff3b3b; --kick:#53fc18; }
+  :root { --bg:#0e0f14; --panel:#171922; --line:#2a2d3a; --fg:#eef0f6; --dim:#8b8fa3;
+          --yt:#ff3b3b; --kick:#53fc18; --sub:#ffc83d; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
                font:12px "Segoe UI", system-ui, sans-serif; overflow:hidden; }
   #wrap { display:flex; flex-direction:column; height:100%; }
-  .pane { display:flex; flex-direction:column; min-height:60px; }
-  #yt { flex:1 1 50%; } #kick { flex:1 1 50%; }
-  .bar { display:flex; align-items:center; gap:6px; padding:5px 8px; background:var(--panel);
+  .pane { display:flex; flex-direction:column; flex:1 1 0px; min-height:60px; min-width:0; }
+  .bar { display:flex; align-items:center; gap:6px; padding:5px 8px; background:var(--panel); overflow:hidden;
          border-bottom:1px solid var(--line); font-weight:600; letter-spacing:.2px; white-space:nowrap; }
+  .grow { flex:1; }
   .dot { width:9px; height:9px; border-radius:50%; flex:none; }
-  .yt .dot { background:var(--yt); } .kick .dot { background:var(--kick); }
-  .state { margin-left:auto; font-weight:600; font-size:11px; color:var(--dim); text-transform:uppercase; }
+  .yt .dot { background:var(--yt); } .kick .dot { background:var(--kick); } .subs > .bar .dot { background:var(--sub); }
+  .state { font-weight:600; font-size:11px; color:var(--dim); text-transform:uppercase; }
   .state.live { color:#fff; background:var(--yt); padding:1px 6px; border-radius:3px; }
+  .state.live.k { color:#000; background:var(--kick); }
+  .state.new { color:#000; background:var(--sub); padding:1px 6px; border-radius:3px; }
+
+  /* the eye: people watching right now */
+  .eye { display:inline-flex; align-items:center; gap:5px; margin-left:6px; padding:1px 8px 1px 6px;
+         border:1px solid var(--line); border-radius:10px; color:var(--dim); font-size:12px; line-height:16px; }
+  .eye svg { width:15px; height:15px; flex:none; }
+  .eye b { font-weight:700; font-variant-numeric:tabular-nums; transition:color .6s; }
+  .eye.on { color:var(--fg); border-color:#3a3e50; background:#0e0f14; }
+  .yt .eye.on svg { color:var(--yt); } .kick .eye.on svg { color:var(--kick); }
+  b.up { color:var(--kick) !important; transition:none; } b.down { color:var(--yt) !important; transition:none; }
+
   .body { position:relative; flex:1; }
   .body iframe { position:absolute; inset:0; width:100%; height:100%; border:0; background:var(--bg); }
   .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
          text-align:center; padding:16px; color:var(--dim); line-height:1.5; }
-  #split { flex:none; height:7px; cursor:row-resize; background:var(--line); position:relative; }
-  #split::after { content:""; position:absolute; left:50%; top:2px; width:36px; height:3px; margin-left:-18px;
+
+  /* Live Subs */
+  .cards { position:absolute; inset:0; overflow:auto; padding:10px; display:flex; flex-wrap:wrap;
+           gap:10px; align-content:flex-start; }
+  .card { flex:1 1 150px; background:var(--panel); border:1px solid var(--line); border-top:3px solid;
+          border-radius:6px; padding:8px 12px 10px; }
+  .card.yt { border-top-color:var(--yt); } .card.kick { border-top-color:var(--kick); }
+  .ch { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:11px; font-weight:700;
+        text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
+  .stats { display:flex; flex-wrap:wrap; gap:2px 22px; }
+  .stat { display:flex; align-items:baseline; gap:6px; margin-top:6px; }
+  .stat b { font-size:26px; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; transition:color .6s; }
+  .stat span { color:var(--dim); }
+  .gain { font-size:11px; color:var(--dim); min-height:14px; }
+  .gain.pos { color:var(--kick); font-weight:700; } .gain.neg { color:var(--yt); }
+
+  .split { flex:none; height:7px; cursor:row-resize; background:var(--line); position:relative; }
+  .split::after { content:""; position:absolute; left:50%; top:2px; width:36px; height:3px; margin-left:-18px;
                   border-radius:2px; background:var(--dim); opacity:.6; }
-  #split:hover { background:#3a3e50; }
+  .split:hover { background:#3a3e50; }
   .dragging iframe { pointer-events:none; }
-  #flip { margin-left:6px; border:1px solid var(--line); background:transparent; color:var(--dim); border-radius:3px;
+  #flip { border:1px solid var(--line); background:transparent; color:var(--dim); border-radius:3px;
           font:600 11px "Segoe UI", sans-serif; padding:0 6px; cursor:pointer; line-height:16px; }
   #flip:hover { color:var(--fg); border-color:var(--dim); }
-  /* side by side: YouTube left, Kick right */
+  /* side by side: YouTube | Kick | Live Subs */
   body.side #wrap { flex-direction:row; }
   body.side .pane { min-height:0; min-width:120px; }
-  body.side #split { width:7px; height:auto; cursor:col-resize; }
-  body.side #split::after { left:2px; top:50%; width:3px; height:36px; margin:-18px 0 0 0; }
+  body.side #subs { min-width:110px; }
+  body.side .split { width:7px; height:auto; cursor:col-resize; }
+  body.side .split::after { left:2px; top:50%; width:3px; height:36px; margin:-18px 0 0 0; }
   #down { display:none; position:fixed; left:0; right:0; bottom:0; padding:6px 8px; background:#5a1d1d;
           color:#fff; text-align:center; }
 </style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute"><symbol id="eye" viewBox="0 0 24 24" fill="none"
+  stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M1.5 12S5.5 5 12 5s10.5 7 10.5 7-4 7-10.5 7S1.5 12 1.5 12z"/><circle cx="12" cy="12" r="3.2"/></symbol></svg>
 <div id="wrap">
   <section id="yt" class="pane yt">
-    <div class="bar"><span class="dot"></span>YouTube<span id="ytstate" class="state">offline</span>
+    <div class="bar"><span class="dot"></span>YouTube
+      <span id="yteye" class="eye" title="Watching on YouTube right now (shows when you're live)"><svg><use href="#eye"/></svg><b>&ndash;</b></span>
+      <span class="grow"></span><span id="ytstate" class="state">offline</span>
       <button id="flip" title="Switch: one above the other / side by side">&#8645;</button></div>
     <div class="body">
       <iframe id="ytf" title="YouTube live chat" hidden></iframe>
       <div id="ytmsg" class="msg">YouTube chat appears here by itself when you go live.</div>
     </div>
   </section>
-  <div id="split" title="Drag to resize"></div>
+  <div class="split" title="Drag to resize"></div>
   <section id="kick" class="pane kick">
-    <div class="bar"><span class="dot"></span>Kick<span id="kickname" class="state"></span></div>
+    <div class="bar"><span class="dot"></span>Kick
+      <span id="keye" class="eye" title="Watching on Kick right now (shows when you're live)"><svg><use href="#eye"/></svg><b>&ndash;</b></span>
+      <span class="grow"></span><span id="kicklive" class="state live k" hidden>live</span><span id="kickname" class="state"></span></div>
     <div class="body">
       <iframe id="kf" title="Kick chat" hidden></iframe>
       <div id="kmsg" class="msg">Set your Kick channel name in settings.json ("kick_channel").</div>
     </div>
   </section>
+  <div class="split" title="Drag to resize"></div>
+  <section id="subs" class="pane subs">
+    <div class="bar"><span class="dot"></span>Live Subs<span class="grow"></span><span id="newall" class="state new" hidden></span></div>
+    <div class="body"><div class="cards">
+      <div class="card yt">
+        <div class="ch"><span class="dot"></span>YouTube</div>
+        <div class="stats"><div>
+          <div class="stat"><b id="ytsubs">&ndash;</b><span>subscribers</span></div>
+          <div id="ytgain" class="gain"></div>
+        </div></div>
+      </div>
+      <div class="card kick">
+        <div class="ch"><span class="dot"></span>Kick</div>
+        <div class="stats"><div>
+          <div class="stat"><b id="kfol">&ndash;</b><span>followers</span></div>
+          <div id="kfolgain" class="gain"></div>
+        </div><div id="ksubrow">
+          <div class="stat"><b id="ksubs">&ndash;</b><span>subs</span></div>
+          <div id="ksubgain" class="gain"></div>
+        </div></div>
+      </div>
+    </div></div>
+  </section>
 </div>
 <div id="down">Chat server stopped - close and reopen OBS.</div>
 <script>
-  const KICK = __KICK__;
-  const forced = new URLSearchParams(location.search).get("v") || "";
+  const params = new URLSearchParams(location.search);
+  const forced = params.get("v") || "";                 // testing: any live YouTube video
+  const KICK = (params.get("kick") || __KICK__ || "").toLowerCase();
+  const test = new URLSearchParams();
+  if (forced) test.set("v", forced);
+  if (params.get("kick")) test.set("kick", KICK);
+  const LIVE_URL = "/live.json" + (test.toString() ? "?" + test : "");
   const $ = (id) => document.getElementById(id);
   const host = location.hostname || "localhost";
-  let shown = "";
+  const has = (n) => n !== null && n !== undefined;
+  const fmt = (n) => has(n) ? Number(n).toLocaleString("en-US") : "–";
+  let shown = "", rev = null;
 
   // Kick: kick.com's own popout chat
   if (KICK) {
@@ -92,53 +161,102 @@
       ? "Looking for your live YouTube broadcast... (YouTube needs 10-60 s after you start)"
       : "YouTube chat appears here by itself when you go live.";
   }
+
+  // a number that went up flashes green, down flashes red
+  function setNum(b, n, text) {
+    const old = b.dataset.n;
+    b.textContent = has(n) ? (text || fmt(n)) : "–";
+    if (has(n) && old !== undefined && old !== "" && Number(old) !== n) {
+      b.classList.remove("up", "down"); void b.offsetWidth;
+      b.classList.add(n > Number(old) ? "up" : "down");
+      clearTimeout(b._t); b._t = setTimeout(() => b.classList.remove("up", "down"), 1500);
+    }
+    b.dataset.n = has(n) ? n : "";
+  }
+  function setEye(id, n) {
+    $(id).classList.toggle("on", has(n));
+    setNum($(id).querySelector("b"), n);
+  }
+  function setGain(id, now, start) {
+    const el = $(id);
+    if (!has(now) || !has(start)) { el.textContent = ""; el.className = "gain"; return 0; }
+    const d = now - start;
+    el.textContent = (d > 0 ? "+" : "") + d.toLocaleString("en-US") + " this stream";
+    el.className = "gain" + (d > 0 ? " pos" : d < 0 ? " neg" : "");
+    return Math.max(0, d);
+  }
+  function showSubs(s) {
+    const st = s.start || {};
+    setNum($("ytsubs"), s.yt_subs, s.yt_subs_exact ? "" : s.yt_subs_text);
+    $("ytsubs").title = has(s.yt_subs) && !s.yt_subs_exact ? "YouTube rounds public counts above 1,000" : "";
+    setNum($("kfol"), s.kick_followers);
+    setNum($("ksubs"), s.kick_subs);
+    $("ksubrow").hidden = !has(s.kick_subs);          // needs Kick-Sync\kick_app.json
+    const n = setGain("ytgain", s.yt_subs_exact ? s.yt_subs : null, st.yt_subs) +
+              setGain("kfolgain", s.kick_followers, st.kick_followers) +
+              setGain("ksubgain", s.kick_subs, st.kick_subs);
+    $("newall").hidden = !n; $("newall").textContent = "+" + n + " new";
+  }
+
   async function poll() {
     try {
-      const r = await fetch("/live.json", { cache: "no-store" });
+      const r = await fetch(LIVE_URL, { cache: "no-store" });
       const s = await r.json();
+      if (rev === null) rev = s.rev;
+      else if (s.rev && s.rev !== rev) { location.reload(); return; }   // updated: load the new page
       $("down").style.display = "none";
       if (forced) showYouTube(forced, "test"); else showYouTube(s.video_id, s.state);
+      setEye("yteye", s.yt_viewers);
+      setEye("keye", s.kick_viewers);
+      $("kicklive").hidden = !s.kick_live;
+      showSubs(s);
     } catch (e) {
       $("down").style.display = "block";
     }
   }
-  poll(); setInterval(poll, 5000);
+  poll(); setInterval(poll, 3000);
 
-  // Layout: YouTube above Kick (default) or side by side; the button flips it (remembered on this PC)
+  // Layout: one above the other (default) or side by side; the button flips it (remembered on this PC)
   const store = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
   const load = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const splits = Array.from(document.querySelectorAll(".split"));
   function setSide(on) {
     document.body.classList.toggle("side", on);
     $("flip").innerHTML = on ? "&#8645;" : "&#8646;";
-    $("split").title = on ? "Drag to resize (left / right)" : "Drag to resize (up / down)";
+    splits.forEach((sp) => sp.title = on ? "Drag to resize (left / right)" : "Drag to resize (up / down)");
   }
-  const want = new URLSearchParams(location.search).get("layout");   // ?layout=side|stacked (testing)
-  setSide(want ? want === "side" : load("ao_chat_side") === "1");
+  setSide(params.get("layout") ? params.get("layout") === "side" : load("ao_chat_side") === "1");
   $("flip").addEventListener("click", () => {
     const on = !document.body.classList.contains("side");
     setSide(on); store("ao_chat_side", on ? "1" : "0");
   });
 
-  // Drag the middle bar to change the split (remembered on this PC)
-  function setSplit(f) {
-    f = Math.min(0.85, Math.max(0.15, f));
-    $("yt").style.flex = "1 1 " + (f * 100) + "%";
-    $("kick").style.flex = "1 1 " + ((1 - f) * 100) + "%";
-    return f;
-  }
-  { const f = parseFloat(load("ao_chat_split")); if (f) setSplit(f); }
-  $("split").addEventListener("pointerdown", (e) => {
+  // Sizes of YouTube / Kick / Live Subs: drag the bars between them (remembered on this PC)
+  const panes = [$("yt"), $("kick"), $("subs")], MIN = 0.06;
+  let sizes = [0.42, 0.42, 0.16];
+  try {
+    const saved = JSON.parse(load("ao_chat_sizes") || "null");
+    const old = parseFloat(load("ao_chat_split"));      // the 2-part split from before Live Subs
+    if (Array.isArray(saved) && saved.length === 3 && saved.every((x) => x >= MIN)) sizes = saved;
+    else if (old) sizes = [old * 0.84, (1 - old) * 0.84, 0.16];
+  } catch (e) {}
+  const apply = () => panes.forEach((p, i) => p.style.flex = (sizes[i] * 1000).toFixed(1) + " 1 0px");
+  apply();
+  splits.forEach((sp, k) => sp.addEventListener("pointerdown", (e) => {
     e.preventDefault(); document.body.classList.add("dragging");
-    $("split").setPointerCapture(e.pointerId);
+    sp.setPointerCapture(e.pointerId);
     const move = (ev) => {
-      const side = document.body.classList.contains("side");
-      const f = setSplit(side ? ev.clientX / window.innerWidth : ev.clientY / window.innerHeight);
-      store("ao_chat_split", String(f));
+      const r = $("wrap").getBoundingClientRect(), side = document.body.classList.contains("side");
+      const p = side ? (ev.clientX - r.left) / r.width : (ev.clientY - r.top) / r.height;
+      const before = sizes.slice(0, k).reduce((a, b) => a + b, 0), pair = sizes[k] + sizes[k + 1];
+      sizes[k] = Math.min(pair - MIN, Math.max(MIN, p - before));
+      sizes[k + 1] = pair - sizes[k];
+      apply(); store("ao_chat_sizes", JSON.stringify(sizes));
     };
     const up = () => { document.body.classList.remove("dragging");
-      $("split").removeEventListener("pointermove", move); $("split").removeEventListener("pointerup", up); };
-    $("split").addEventListener("pointermove", move); $("split").addEventListener("pointerup", up);
-  });
+      sp.removeEventListener("pointermove", move); sp.removeEventListener("pointerup", up); };
+    sp.addEventListener("pointermove", move); sp.addEventListener("pointerup", up);
+  }));
 </script>
 </body>
 </html>
