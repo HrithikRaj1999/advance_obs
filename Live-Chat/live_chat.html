@@ -1,9 +1,9 @@
 <!doctype html>
 <!-- ADVANCE OBS - Live Chat dock page, served by chat_server.py at http://localhost:53691/
-     YouTube live chat + Kick chat + "Live Subs". The eye in each chat's header = people watching right now
-     (updates every 10 s while you stream). Live Subs = YouTube subscribers, Kick followers + paid subs,
-     with "+N this stream". Drag the bars between the parts to resize; the button in the YouTube bar
-     flips one-above-the-other / side by side. Both are remembered.
+     YouTube live chat + Kick chat. The eye in each chat's header = people watching right now
+     (updates every 10 s while you stream). Subscriber / follower counts are on the stream itself
+     (live_subs.html, above the webcam), not here. Drag the bar between the chats to resize; the button
+     in the YouTube bar flips one-above-the-other / side by side. Both are remembered.
      Testing: ?v=VIDEO_ID (any live YouTube video), ?kick=CHANNEL (any Kick channel), ?layout=side|stacked. -->
 <html lang="en">
 <head>
@@ -12,7 +12,7 @@
 <title>Live Chat</title>
 <style>
   :root { --bg:#0e0f14; --panel:#171922; --line:#2a2d3a; --fg:#eef0f6; --dim:#8b8fa3;
-          --yt:#ff3b3b; --kick:#53fc18; --sub:#ffc83d; }
+          --yt:#ff3b3b; --kick:#53fc18; }
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   html, body { margin:0; height:100%; background:var(--bg); color:var(--fg);
@@ -23,11 +23,10 @@
          border-bottom:1px solid var(--line); font-weight:600; letter-spacing:.2px; white-space:nowrap; }
   .grow { flex:1; }
   .dot { width:9px; height:9px; border-radius:50%; flex:none; }
-  .yt .dot { background:var(--yt); } .kick .dot { background:var(--kick); } .subs > .bar .dot { background:var(--sub); }
+  .yt .dot { background:var(--yt); } .kick .dot { background:var(--kick); }
   .state { font-weight:600; font-size:11px; color:var(--dim); text-transform:uppercase; }
   .state.live { color:#fff; background:var(--yt); padding:1px 6px; border-radius:3px; }
   .state.live.k { color:#000; background:var(--kick); }
-  .state.new { color:#000; background:var(--sub); padding:1px 6px; border-radius:3px; }
 
   /* the eye: people watching right now */
   .eye { display:inline-flex; align-items:center; gap:5px; margin-left:6px; padding:1px 8px 1px 6px;
@@ -43,20 +42,6 @@
   .msg { position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
          text-align:center; padding:16px; color:var(--dim); line-height:1.5; }
 
-  /* Live Subs */
-  .cards { position:absolute; inset:0; overflow:auto; padding:10px; display:flex; flex-wrap:wrap;
-           gap:10px; align-content:flex-start; }
-  .card { flex:1 1 150px; background:var(--panel); border:1px solid var(--line); border-top:3px solid;
-          border-radius:6px; padding:8px 12px 10px; }
-  .card.yt { border-top-color:var(--yt); } .card.kick { border-top-color:var(--kick); }
-  .ch { display:flex; align-items:center; gap:6px; color:var(--dim); font-size:11px; font-weight:700;
-        text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px; }
-  .stats { display:flex; flex-wrap:wrap; gap:2px 22px; }
-  .stat { display:flex; align-items:baseline; gap:6px; margin-top:6px; }
-  .stat b { font-size:26px; font-weight:800; line-height:1.1; font-variant-numeric:tabular-nums; transition:color .6s; }
-  .stat span { color:var(--dim); }
-  .gain { font-size:11px; color:var(--dim); min-height:14px; }
-  .gain.pos { color:var(--kick); font-weight:700; } .gain.neg { color:var(--yt); }
 
   .split { flex:none; height:7px; cursor:row-resize; background:var(--line); position:relative; }
   .split::after { content:""; position:absolute; left:50%; top:2px; width:36px; height:3px; margin-left:-18px;
@@ -66,10 +51,9 @@
   #flip { border:1px solid var(--line); background:transparent; color:var(--dim); border-radius:3px;
           font:600 11px "Segoe UI", sans-serif; padding:0 6px; cursor:pointer; line-height:16px; }
   #flip:hover { color:var(--fg); border-color:var(--dim); }
-  /* side by side: YouTube | Kick | Live Subs */
+  /* side by side: YouTube | Kick */
   body.side #wrap { flex-direction:row; }
   body.side .pane { min-height:0; min-width:120px; }
-  body.side #subs { min-width:110px; }
   body.side .split { width:7px; height:auto; cursor:col-resize; }
   body.side .split::after { left:2px; top:50%; width:3px; height:36px; margin:-18px 0 0 0; }
   #down { display:none; position:fixed; left:0; right:0; bottom:0; padding:6px 8px; background:#5a1d1d;
@@ -100,29 +84,6 @@
       <iframe id="kf" title="Kick chat" hidden></iframe>
       <div id="kmsg" class="msg">Set your Kick channel name in settings.json ("kick_channel").</div>
     </div>
-  </section>
-  <div class="split" title="Drag to resize"></div>
-  <section id="subs" class="pane subs">
-    <div class="bar"><span class="dot"></span>Live Subs<span class="grow"></span><span id="newall" class="state new" hidden></span></div>
-    <div class="body"><div class="cards">
-      <div class="card yt">
-        <div class="ch"><span class="dot"></span>YouTube</div>
-        <div class="stats"><div>
-          <div class="stat"><b id="ytsubs">&ndash;</b><span>subscribers</span></div>
-          <div id="ytgain" class="gain"></div>
-        </div></div>
-      </div>
-      <div class="card kick">
-        <div class="ch"><span class="dot"></span>Kick</div>
-        <div class="stats"><div>
-          <div class="stat"><b id="kfol">&ndash;</b><span>followers</span></div>
-          <div id="kfolgain" class="gain"></div>
-        </div><div id="ksubrow">
-          <div class="stat"><b id="ksubs">&ndash;</b><span>subs</span></div>
-          <div id="ksubgain" class="gain"></div>
-        </div></div>
-      </div>
-    </div></div>
   </section>
 </div>
 <div id="down">Chat server stopped - close and reopen OBS.</div>
@@ -177,26 +138,6 @@
     $(id).classList.toggle("on", has(n));
     setNum($(id).querySelector("b"), n);
   }
-  function setGain(id, now, start) {
-    const el = $(id);
-    if (!has(now) || !has(start)) { el.textContent = ""; el.className = "gain"; return 0; }
-    const d = now - start;
-    el.textContent = (d > 0 ? "+" : "") + d.toLocaleString("en-US") + " this stream";
-    el.className = "gain" + (d > 0 ? " pos" : d < 0 ? " neg" : "");
-    return Math.max(0, d);
-  }
-  function showSubs(s) {
-    const st = s.start || {};
-    setNum($("ytsubs"), s.yt_subs, s.yt_subs_exact ? "" : s.yt_subs_text);
-    $("ytsubs").title = has(s.yt_subs) && !s.yt_subs_exact ? "YouTube rounds public counts above 1,000" : "";
-    setNum($("kfol"), s.kick_followers);
-    setNum($("ksubs"), s.kick_subs);
-    $("ksubrow").hidden = !has(s.kick_subs);          // needs Kick-Sync\kick_app.json
-    const n = setGain("ytgain", s.yt_subs_exact ? s.yt_subs : null, st.yt_subs) +
-              setGain("kfolgain", s.kick_followers, st.kick_followers) +
-              setGain("ksubgain", s.kick_subs, st.kick_subs);
-    $("newall").hidden = !n; $("newall").textContent = "+" + n + " new";
-  }
 
   async function poll() {
     try {
@@ -209,7 +150,6 @@
       setEye("yteye", s.yt_viewers);
       setEye("keye", s.kick_viewers);
       $("kicklive").hidden = !s.kick_live;
-      showSubs(s);
     } catch (e) {
       $("down").style.display = "block";
     }
@@ -231,14 +171,16 @@
     setSide(on); store("ao_chat_side", on ? "1" : "0");
   });
 
-  // Sizes of YouTube / Kick / Live Subs: drag the bars between them (remembered on this PC)
-  const panes = [$("yt"), $("kick"), $("subs")], MIN = 0.06;
-  let sizes = [0.42, 0.42, 0.16];
+  // Sizes of YouTube / Kick: drag the bar between them (remembered on this PC)
+  const panes = [$("yt"), $("kick")], MIN = 0.08;
+  let sizes = [0.5, 0.5];
   try {
     const saved = JSON.parse(load("ao_chat_sizes") || "null");
-    const old = parseFloat(load("ao_chat_split"));      // the 2-part split from before Live Subs
-    if (Array.isArray(saved) && saved.length === 3 && saved.every((x) => x >= MIN)) sizes = saved;
-    else if (old) sizes = [old * 0.84, (1 - old) * 0.84, 0.16];
+    const old = parseFloat(load("ao_chat_split"));      // the oldest 2-part split
+    if (Array.isArray(saved) && saved.length >= 2) {      // (3 parts = from when Live Subs was in here)
+      const t = saved[0] + saved[1], a = saved[0] / t;
+      if (a >= MIN && a <= 1 - MIN) sizes = [a, 1 - a];
+    } else if (old > MIN && old < 1 - MIN) sizes = [old, 1 - old];
   } catch (e) {}
   const apply = () => panes.forEach((p, i) => p.style.flex = (sizes[i] * 1000).toFixed(1) + " 1 0px");
   apply();

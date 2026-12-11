@@ -401,6 +401,9 @@ def build_collection(setup, names, paths, devices, clean_kind):
     rep = {"{{NAME}}": names["title"], "{{ROOT}}": HERE.replace("\\", "/"),
            "{{INTRO_VIDEO}}": paths["intro"].replace("\\", "/"), "{{OUTRO_VIDEO}}": paths["outro"].replace("\\", "/"),
            "{{CLEAN_DIR}}": paths["clean"].replace("\\", "/"),
+           # "Live Subs" on the stream (Game scene): a file:// page that reads the Live Chat server's counts
+           "{{LIVE_SUBS_URL}}": "file:///" + urllib.parse.quote(
+               os.path.join(HERE, "Live-Chat", "live_subs.html").replace("\\", "/"), safe="/:"),
            "{{WEBCAM_ID}}": dshow_id(devices["webcam"], devices["ids"].get(devices["webcam"], "")),
            "{{CAPTURE_ID}}": dshow_id(devices["capture"], devices["ids"].get(devices["capture"], "")),
            "{{CAPTURE_AUDIO_ID}}": dshow_id(devices["capture_audio"])}

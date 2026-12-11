@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- ADVANCE OBS - "Live Subs" ON THE STREAM: a Browser source in the Game scene, just above the webcam
+     (over the socials line). YouTube subscribers + Kick followers (+ Kick paid subs once you have any),
+     live from chat_server.py (http://localhost:53691/live.json, started by OBS's scripts).
+     A new sub / follower pops a green "+1" next to the number for a few seconds.
+     Nothing shows until the numbers are known (the page is see-through).
+     Testing: ?port=53692 (a test copy of the server), ?kick=CHANNEL (any Kick channel), ?demo=1 (fake numbers). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live Subs</title>
+<style>
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
+  #row { position:absolute; right:14px; top:0; bottom:0; display:flex; align-items:center; justify-content:flex-end;
+         gap:22px; white-space:nowrap; transform-origin:right center; opacity:0; transition:opacity .8s;
+         font:italic 900 30px "Segoe UI", "Arial Black", Arial, sans-serif; color:#fff;
+         text-shadow: 2px 2px 0 #4a4a55, 0 0 6px rgba(0,0,0,.85); }
+  #row.on { opacity:1; }
+  .it { position:relative; display:flex; align-items:center; gap:8px; }
+  .it[hidden] { display:none; }
+  .logo { width:34px; height:24px; flex:none; filter:drop-shadow(0 0 3px rgba(0,0,0,.8)); }
+  .n { font-variant-numeric:tabular-nums; display:inline-block; }
+  .l { font-size:16px; font-weight:800; letter-spacing:.6px; text-transform:uppercase; color:#eceef5; padding-top:7px; }
+  .plus { position:absolute; right:-10px; top:-6px; padding:0 7px; border-radius:10px; background:#53fc18; color:#0b0d10;
+          font:normal 800 15px/20px "Segoe UI", Arial, sans-serif; text-shadow:none; box-shadow:0 0 8px rgba(83,252,24,.8);
+          transform:scale(0); transition:transform .25s; }
+  .plus.show { transform:scale(1); }
+  .pop { animation:pop .9s ease-out; }
+  @keyframes pop { 0% { transform:scale(1); } 25% { transform:scale(1.3); color:#53fc18; } 100% { transform:scale(1); } }
+</style>
+</head>
+<body>
+<div id="row">
+  <div id="yt" class="it" hidden>
+    <svg class="logo" viewBox="0 0 34 24"><rect width="34" height="24" rx="7" fill="#ff0033"/><path d="M13.5 6.5 23 12l-9.5 5.5z" fill="#fff"/></svg>
+    <span id="ytn" class="n"></span><span class="l">subscribers</span><span class="plus"></span>
+  </div>
+  <div id="kf" class="it" hidden>
+    <svg class="logo" viewBox="0 0 34 24"><rect x="5" width="24" height="24" rx="5" fill="#53fc18"/>
+      <path d="M11 5H15V10H17V7H19V5H23V9H21V11H19V13H21V15H23V19H19V17H17V14H15V19H11Z" fill="#0b0d10"/></svg>
+    <span id="kfn" class="n"></span><span class="l">followers</span><span class="plus"></span>
+  </div>
+  <div id="ks" class="it" hidden>
+    <span id="ksn" class="n"></span><span class="l">kick subs</span><span class="plus"></span>
+  </div>
+</div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const PORT = params.get("port") || (location.protocol.startsWith("http") && location.hostname === "localhost" && location.port) || "53691";
+  const KICK = (params.get("kick") || "").toLowerCase();
+  const URL_ = "http://localhost:" + PORT + "/live.json" + (/^[\w-]{1,64}$/.test(KICK) ? "?kick=" + KICK : "");
+  const $ = (id) => document.getElementById(id);
+  const has = (n) => n !== null && n !== undefined;
+  const fmt = (n) => Number(n).toLocaleString("en-US");
+  let rev = null;
+
+  // one number: show it; when it went up, pulse it and pop "+N" for a few seconds
+  function setItem(id, n, text) {
+    const it = $(id), b = it.querySelector(".n"), plus = it.querySelector(".plus");
+    it.hidden = !has(n);
+    if (!has(n)) return;
+    const old = b.dataset.n;
+    b.textContent = text || fmt(n);
+    b.dataset.n = n;
+    if (old !== undefined && old !== "" && n > Number(old)) {
+      plus.textContent = "+" + fmt(n - Number(old));
+      plus.classList.add("show");
+      b.classList.remove("pop"); void b.offsetWidth; b.classList.add("pop");
+      clearTimeout(plus._t); plus._t = setTimeout(() => plus.classList.remove("show"), 8000);
+    }
+  }
+
+  function show(s) {
+    setItem("yt", s.yt_subs, s.yt_subs_exact ? "" : s.yt_subs_text);   // YouTube rounds above 1,000
+    setItem("kf", s.kick_followers);
+    setItem("ks", s.kick_subs > 0 ? s.kick_subs : null);                // paid subs: only once there are some
+    const row = $("row"), any = !$("yt").hidden || !$("kf").hidden;
+    row.classList.toggle("on", any);
+    row.style.transform = "";                                            // too wide for the box: shrink to fit
+    const room = window.innerWidth - 20, w = row.scrollWidth;
+    if (w > room) row.style.transform = "scale(" + (room / w).toFixed(3) + ")";
+  }
+
+  async function poll() {
+    try {
+      const r = await fetch(URL_, { cache: "no-store" });
+      const s = await r.json();
+      if (rev === null) rev = s.rev;
+      else if (s.rev && s.rev !== rev) { location.reload(); return; }  // the server / page was updated
+      show(s);
+    } catch (e) { /* server not up yet (OBS just started): keep the last numbers, try again */ }
+  }
+
+  if (params.get("demo")) {
+    const d = { yt_subs: 31, yt_subs_exact: true, kick_followers: 5, kick_subs: 0 };
+    show(d);
+    setInterval(() => {
+      if (Math.random() < .5) d.yt_subs += 1; else d.kick_followers += 1;
+      if (Math.random() < .2) d.kick_subs += 1;
+      show(d);
+    }, 4000);
+  } else {
+    poll(); setInterval(poll, 3000);
+  }
+</script>
+</body>
+</html>

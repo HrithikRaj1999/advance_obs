@@ -1,4 +1,5 @@
-"""ADVANCE OBS - "Live Chat" dock: YouTube live chat + Kick chat + live viewer / sub counts in one OBS dock.
+"""ADVANCE OBS - "Live Chat" dock (YouTube live chat + Kick chat + live viewer counts) and the
+"Live Subs" counts shown on the stream above the webcam (Live-Chat\\live_subs.html, a Browser source).
 
 Why a tiny local web server: YouTube only shows its live chat inside another page when that page comes
 from a real web address and says so (embed_domain=localhost). A local file is refused (blank chat).
@@ -17,15 +18,16 @@ Kick chat: kick.com's own popout chat for settings.json "kick_channel" (your Kic
 Viewers (the eye in each chat's header), every 10 s while OBS is streaming:
   YouTube = YouTube's own exact "watching now" number of your live broadcast
   Kick    = Kick's viewer count (Kick's API when Kick-Sync\\kick_app.json is set up, else kick.com's page)
-"Live Subs": YouTube subscribers (public number: exact under 1,000, rounded by YouTube above), Kick
-followers, Kick paid subs (needs Kick-Sync\\kick_app.json). Every 10-60 s while streaming, every 10 min
-otherwise. "+N this stream" = new ones since Start Streaming. Kick's API is used with the app's own
-id/secret only (an app token kept in memory); your Kick login (kick_tokens.json) is not touched.
+"Live Subs" (on the stream, Game scene): YouTube subscribers (public number: exact under 1,000, rounded
+by YouTube above), Kick followers, Kick paid subs (needs Kick-Sync\\kick_app.json). Every 10-60 s while
+streaming, every 10 min otherwise. Kick's API is used with the app's own id/secret only (an app token
+kept in memory); your Kick login (kick_tokens.json) is not touched.
 
     python chat_server.py                    run it (normally OBS does this)
     python chat_server.py --port 53692       a 2nd copy for testing (OBS's copy keeps running)
     python chat_server.py check [VIDEO_ID]   print what the dock would show right now, then exit
 Test page: http://localhost:53691/?v=VIDEO_ID&kick=CHANNEL  (any live YouTube video / Kick channel)
+           http://localhost:53691/live_subs.html?kick=CHANNEL  (the on-stream counts; ?demo=1 = fake numbers)
 Only the Python standard library is used.
 """
 import http.server, importlib.util, json, os, re, subprocess, sys, threading, time, urllib.parse, urllib.request
@@ -34,6 +36,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 PORT = 53691
 PAGE = os.path.join(HERE, "live_chat.html")
+OVERLAY = os.path.join(HERE, "live_subs.html")
 LOG_FILE = os.path.join(HERE, "chat_server.log")
 VIEWERS_EVERY = 10       # s, while streaming: YouTube + Kick "watching now" (and Kick followers / subs)
 SUBS_EVERY = 60          # s, while streaming: YouTube subscribers
@@ -441,15 +444,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 s.update(STATS)
                 s["start"] = dict(STATS["start"])
             s["kick"] = kick_channel()
-            try:   # a new server or an edited page: the open dock reloads itself
-                s["rev"] = "%s-%d" % (STARTED, os.path.getmtime(PAGE))
-            except OSError:
-                s["rev"] = STARTED
+            # a new server or an edited page: the open dock / stream overlay reloads itself
+            s["rev"] = "%s-%d" % (STARTED, max([os.path.getmtime(f) for f in (PAGE, OVERLAY) if os.path.exists(f)] or [0]))
             q = urllib.parse.parse_qs(query)
             tv, tk = (q.get("v") or [""])[0].strip(), (q.get("kick") or [""])[0].strip().lower()
             if (tv or tk) and re.fullmatch(r"[\w-]{0,64}", tv) and re.fullmatch(r"[\w-]{0,64}", tk):
                 s.update(test_stats(tv, tk))
             return self._send(200, json.dumps(s), "application/json")
+        if path == "/live_subs.html":   # for testing in a browser; OBS opens the file itself
+            try:
+                return self._send(200, open(OVERLAY, encoding="utf-8").read(), "text/html; charset=utf-8")
+            except OSError as e:
+                return self._send(500, "live_subs.html missing: %s" % e, "text/plain; charset=utf-8")
         if path == "/ping":
             return self._send(200, "ok", "text/plain")
         return self._send(404, "not found", "text/plain")
