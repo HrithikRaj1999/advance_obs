@@ -394,9 +394,10 @@ local function sync_titles()
     f:write(title)
     f:close()
     local cat = category:gsub('"', "")
-    -- one helper for all platforms: it waits for the YouTube broadcast to go live, reads its REAL
-    -- title / description / thumbnail from YouTube and sends title + category + #tags to each one
-    -- (the Manage Broadcast title above is only the fallback if YouTube never shows it live)
+    -- one helper for all platforms: as soon as YouTube shows the broadcast (usually 1-2 s after Start
+    -- Streaming) it reads its REAL title + #tags and sends title + category + #tags to each one, then
+    -- sends again whenever the YouTube title changes while live
+    -- (the Manage Broadcast title above is only the fallback if YouTube never shows a broadcast)
     local names = {}
     for name, _ in pairs(TITLE_SYNC) do
         if wants_live(name) then names[#names + 1] = name end
@@ -405,7 +406,7 @@ local function sync_titles()
     local cmd = '"' .. PYTHONW:gsub("/", "\\") .. '" -I "' .. STREAM_SYNC:gsub("/", "\\") .. '" sync "' .. tf ..
         '" "' .. cat .. '" ' .. table.concat(names, " ")
     if run_hidden(cmd) then
-        obs.script_log(obs.LOG_INFO, "Title sync: will copy the live YouTube broadcast title to " ..
+        obs.script_log(obs.LOG_INFO, "Title sync: copies the YouTube broadcast title + #tags to " ..
             table.concat(names, " + ") .. " (" .. category .. ") - result in Stream-Sync\\stream_sync.log")
     end
 end
@@ -607,7 +608,7 @@ function script_properties()
         "Lighter on GPU: Kick/Twitch reuse the YouTube encoder (same bitrate as YouTube, keep it at 8000 kbps or less)")
     obs.obs_properties_add_text(live, "kick_category", "Game / category (Kick + Twitch)", obs.OBS_TEXT_DEFAULT)
     obs.obs_properties_add_text(live, "kick_title_info",
-        "Kick and Twitch get the title + #hashtags of your LIVE YouTube broadcast (read from YouTube about 10-60 s after Start Streaming). Log: Stream-Sync\\stream_sync.log",
+        "Kick and Twitch get the same title + #hashtags as your YouTube broadcast, at Start Streaming (and again if you change the YouTube title while live). Kick has no thumbnail setting: it uses your live video. Log: Stream-Sync\\stream_sync.log",
         obs.OBS_TEXT_INFO)
     obs.obs_properties_add_button(live, "live_refresh", "Refresh platform list", function(props, prop)
         return true

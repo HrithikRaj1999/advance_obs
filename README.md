@@ -26,7 +26,7 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
 - **Live Chat dock**: your **YouTube live chat on top, Kick chat below**, live inside OBS. The YouTube half finds your live broadcast by itself after Start Streaming. Each chat's header shows an **eye 👁 with how many people are watching right now** on that platform (updates every 10 s). A third part, **Live Subs**, shows your YouTube subscribers, Kick followers and Kick subs, with **"+N this stream"**. Drag the bars between them to resize, or click ⇆ to put them side by side.
 - **Stop Streaming / Stop Recording** (OBS's own buttons, nothing extra) → the Outro plays first → stream and recording stop by themselves, on every platform. **Ctrl + Alt + O** does the same. Press Stop again during the Outro to stop at once.
 - Stopped a recording by hand before the Outro? A copy with the Outro added is saved next to it (needs ffmpeg).
-- **Title sync** (optional): your live YouTube title + #hashtags are copied to Kick (and Twitch).
+- **Title sync** (optional): the moment you Start Streaming, your YouTube broadcast's title + #hashtags go to Kick (and Twitch) too, so all platforms go live with the same title. Change the title on YouTube while live and Kick follows within a minute.
 - Lag protection: Dynamic Bitrate, auto-reconnect (25 tries), and one shared encode for all platforms.
 - Layout: game full screen, camera in the bottom-right corner (full 16:9 picture, no crop, no filters) with a thin border fitted on its edges, your socials banner just above it. Scenes: **Intro, Game, Break, Outro**. The mic is only in the Game scene, so Intro / Outro / Break never carry your voice.
 
@@ -158,7 +158,7 @@ flowchart TD
   G --> H[Stop Streaming button / Ctrl+Alt+O]
   H --> I[Outro plays]
   I --> J[Everything stops by itself<br/>YouTube, Kick, clean file]
-  C -.-> K[Title sync: YouTube title + tags to Kick]
+  C -.-> K[Title sync: YouTube title + tags to Kick at once,<br/>again if the title changes while live]
 ```
 
 ### Recording
@@ -201,6 +201,13 @@ It stops at once instead, with no Outro:
 4. Set the Kick category in OBS: *Tools → Scripts → intro_outro_controls.lua → "Game / category"*.
 
 `settings.json` → `youtube_channel` tells it which YouTube channel's live title to copy.
+
+How it works: create the broadcast as usual in OBS (*Manage Broadcast*) and click Start Streaming. `Stream-Sync\stream_sync.py` finds that YouTube broadcast within a second or two (YouTube already shows it as "upcoming"), and sends its **title**, your **Game / category** and the **#hashtags** from the YouTube title/description to Kick (and Twitch) at once. While you're live it checks YouTube every minute and sends again only if the title or #hashtags changed.
+
+- Hashtags that Kick refuses are skipped (shorter than 2 characters, or only digits). If Kick still refuses the update, it is sent again without the tags, then without the category, so the **title always gets through**.
+- **Thumbnail / description**: Kick's and Twitch's APIs have no field for them (Kick's API takes only title, category and tags). Kick makes its thumbnail from your live video. The YouTube description + thumbnail are saved in `Stream-Sync\latest_broadcast.json` / `latest_thumbnail.jpg`.
+- YouTube only says "Gaming", not the game, so the Kick category is the *Game / category* box. Change it when you play something else.
+- Log: `Stream-Sync\stream_sync.log` (and `Kick-Sync\kick_sync.log`). Check without sending anything: `python Stream-Sync\stream_sync.py check`.
 
 ---
 

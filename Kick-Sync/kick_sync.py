@@ -222,8 +222,18 @@ def set_info(title, category, tags=None):
     if tags:
         body["custom_tags"] = list(tags)[:10]
     st, res = api("PATCH", API_HOST + "/public/v1/channels", body, headers={"Authorization": "Bearer " + token})
+    # Kick refused something (e.g. a tag it doesn't like): the title matters most, so try again
+    # without the tags, then without the category
+    for drop in ("custom_tags", "category_id"):
+        if st != 400 or drop not in body:
+            continue
+        log(f"Kick refused the update ({res and res.get('message') or res}) - trying again without the "
+            + ("tags " + str(body[drop]) if drop == "custom_tags" else f"category '{category}'"))
+        body.pop(drop)
+        st, res = api("PATCH", API_HOST + "/public/v1/channels", body, headers={"Authorization": "Bearer " + token})
     if st in (200, 204):
-        log(f"Kick updated: title '{title}'" + (f", category '{category}'" if cid else "") + (f", tags {body['custom_tags']}" if tags else ""))
+        log(f"Kick updated: title '{title}'" + (f", category '{category}'" if "category_id" in body else "")
+            + (f", tags {body['custom_tags']}" if "custom_tags" in body else ""))
         return True
     log(f"Kick update FAILED {st}: {res and res.get('message') or res}")
     return False
