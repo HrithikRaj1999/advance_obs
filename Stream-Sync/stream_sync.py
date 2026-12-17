@@ -41,9 +41,12 @@ def load_settings():
     """settings.json in the package folder (written by the installer)."""
     try:
         with open(os.path.join(ROOT, "settings.json"), encoding="utf-8-sig") as f:
-            return json.load(f)
+            st = json.load(f)
     except (OSError, ValueError):
         return {}
+    if st.get("youtube") is False:      # YouTube switched off in the installer: no title to read
+        st["youtube_channel"] = ""
+    return st
 
 
 def channel_url(ch):
@@ -158,8 +161,9 @@ def load_platform(name):
 
 
 def push(platforms, title, category, tags):
+    off = {n for n in PLATFORMS if load_settings().get(n.lower()) is False}   # switched off in the installer
     for name in platforms:
-        if name not in PLATFORMS:
+        if name not in PLATFORMS or name in off:
             continue
         try:
             mod = load_platform(name)

@@ -7,7 +7,8 @@
         "id": "wasapi_output_capture",
         "versioned_id": "wasapi_output_capture",
         "settings": {
-            "device_id": "default"
+            "device_id": "default",
+            "use_device_timing": false
         },
         "mixers": 1,
         "sync": 0,
@@ -34,259 +35,7 @@
         "monitoring_enabled": false,
         "private_settings": {}
     },
-    "AuxAudioDevice1": {
-        "prev_ver": 553648131,
-        "name": "Mic/Aux",
-        "uuid": "c4a9e3d1-7b2f-4f6e-8a15-3e9b6c2d8f40",
-        "id": "wasapi_input_capture",
-        "versioned_id": "wasapi_input_capture",
-        "settings": {
-            "device_id": "default"
-        },
-        "mixers": 1,
-        "sync": 0,
-        "flags": 0,
-        "volume": 1.0,
-        "balance": 0.5,
-        "enabled": true,
-        "muted": false,
-        "push-to-mute": false,
-        "push-to-mute-delay": 0,
-        "push-to-talk": false,
-        "push-to-talk-delay": 0,
-        "hotkeys": {
-            "libobs.mute": [],
-            "libobs.unmute": [],
-            "libobs.monitor-on": [],
-            "libobs.monitor-off": [],
-            "libobs.push-to-mute": [],
-            "libobs.push-to-talk": []
-        },
-        "deinterlace_mode": 0,
-        "deinterlace_field_order": 0,
-        "monitoring_type": 0,
-        "monitoring_enabled": false,
-        "private_settings": {},
-        "filters": [
-            {
-                "prev_ver": 553648131,
-                "name": "Noise Suppression",
-                "uuid": "27b72422-1549-44a3-a089-12f6f3d682d3",
-                "id": "noise_suppress_filter",
-                "versioned_id": "noise_suppress_filter_v2",
-                "settings": {
-                    "method": "rnnoise"
-                },
-                "mixers": 0,
-                "sync": 0,
-                "flags": 0,
-                "volume": 1.0,
-                "balance": 0.5,
-                "enabled": true,
-                "muted": false,
-                "push-to-mute": false,
-                "push-to-mute-delay": 0,
-                "push-to-talk": false,
-                "push-to-talk-delay": 0,
-                "hotkeys": {},
-                "deinterlace_mode": 0,
-                "deinterlace_field_order": 0,
-                "monitoring_type": 0,
-                "monitoring_enabled": false,
-                "private_settings": {}
-            },
-            {
-                "prev_ver": 553648131,
-                "name": "Gain",
-                "uuid": "8acabe0d-2b10-494f-b383-b0b31c0c1dd0",
-                "id": "gain_filter",
-                "versioned_id": "gain_filter",
-                "settings": {
-                    "db": 12.0
-                },
-                "mixers": 0,
-                "sync": 0,
-                "flags": 0,
-                "volume": 1.0,
-                "balance": 0.5,
-                "enabled": true,
-                "muted": false,
-                "push-to-mute": false,
-                "push-to-mute-delay": 0,
-                "push-to-talk": false,
-                "push-to-talk-delay": 0,
-                "hotkeys": {},
-                "deinterlace_mode": 0,
-                "deinterlace_field_order": 0,
-                "monitoring_type": 0,
-                "monitoring_enabled": false,
-                "private_settings": {}
-            },
-            {
-                "prev_ver": 553648131,
-                "name": "Compressor",
-                "uuid": "040df6ca-b44a-4d68-ac32-0c558208607d",
-                "id": "compressor_filter",
-                "versioned_id": "compressor_filter",
-                "settings": {
-                    "ratio": 4.0,
-                    "threshold": -18.0,
-                    "attack_time": 6,
-                    "release_time": 60,
-                    "output_gain": 10.0
-                },
-                "mixers": 0,
-                "sync": 0,
-                "flags": 0,
-                "volume": 1.0,
-                "balance": 0.5,
-                "enabled": true,
-                "muted": false,
-                "push-to-mute": false,
-                "push-to-mute-delay": 0,
-                "push-to-talk": false,
-                "push-to-talk-delay": 0,
-                "hotkeys": {},
-                "deinterlace_mode": 0,
-                "deinterlace_field_order": 0,
-                "monitoring_type": 0,
-                "monitoring_enabled": false,
-                "private_settings": {}
-            },
-            {
-                "prev_ver": 553648131,
-                "name": "Limiter",
-                "uuid": "f3cd74f2-cc3c-4d66-883e-b54f2065b563",
-                "id": "limiter_filter",
-                "versioned_id": "limiter_filter",
-                "settings": {
-                    "threshold": -3.0,
-                    "release_time": 60
-                },
-                "mixers": 0,
-                "sync": 0,
-                "flags": 0,
-                "volume": 1.0,
-                "balance": 0.5,
-                "enabled": true,
-                "muted": false,
-                "push-to-mute": false,
-                "push-to-mute-delay": 0,
-                "push-to-talk": false,
-                "push-to-talk-delay": 0,
-                "hotkeys": {},
-                "deinterlace_mode": 0,
-                "deinterlace_field_order": 0,
-                "monitoring_type": 0,
-                "monitoring_enabled": false,
-                "private_settings": {}
-            }
-        ]
-    },
     "sources": [
-        {
-            "prev_ver": 553648131,
-            "name": "Game Capture",
-            "uuid": "e2d8f6a3-1c4b-4a7e-b9d2-5f0c3a8e6b21",
-            "id": "game_capture",
-            "versioned_id": "game_capture",
-            "settings": {
-                "capture_audio": true,
-                "capture_mode": "any_fullscreen",
-                "priority": 2,
-                "capture_cursor": false,
-                "allow_transparency": false,
-                "limit_framerate": false,
-                "capture_overlays": false,
-                "anti_cheat_hook": true
-            },
-            "mixers": 255,
-            "sync": 0,
-            "flags": 0,
-            "volume": 1.0,
-            "balance": 0.5,
-            "enabled": true,
-            "muted": false,
-            "push-to-mute": false,
-            "push-to-mute-delay": 0,
-            "push-to-talk": false,
-            "push-to-talk-delay": 0,
-            "hotkeys": {
-                "libobs.mute": [],
-                "libobs.unmute": [],
-                "libobs.monitor-on": [],
-                "libobs.monitor-off": [],
-                "libobs.push-to-mute": [],
-                "libobs.push-to-talk": [],
-                "hotkey_start": [],
-                "hotkey_stop": []
-            },
-            "deinterlace_mode": 0,
-            "deinterlace_field_order": 0,
-            "monitoring_type": 0,
-            "monitoring_enabled": false,
-            "private_settings": {},
-            "filters": [
-                {
-                    "prev_ver": 553648131,
-                    "name": "Color Boost",
-                    "uuid": "0999ade4-659c-4490-b870-8eec16ecb740",
-                    "id": "color_filter",
-                    "versioned_id": "color_filter_v2",
-                    "settings": {
-                        "gamma": 0.0,
-                        "contrast": 0.12,
-                        "brightness": 0.0,
-                        "saturation": 0.45
-                    },
-                    "mixers": 0,
-                    "sync": 0,
-                    "flags": 0,
-                    "volume": 1.0,
-                    "balance": 0.5,
-                    "enabled": true,
-                    "muted": false,
-                    "push-to-mute": false,
-                    "push-to-mute-delay": 0,
-                    "push-to-talk": false,
-                    "push-to-talk-delay": 0,
-                    "hotkeys": {},
-                    "deinterlace_mode": 0,
-                    "deinterlace_field_order": 0,
-                    "monitoring_type": 0,
-                    "monitoring_enabled": false,
-                    "private_settings": {}
-                },
-                {
-                    "prev_ver": 553648131,
-                    "name": "Limiter",
-                    "uuid": "da8f9361-0ea8-497d-84e5-6d9badfb4427",
-                    "id": "limiter_filter",
-                    "versioned_id": "limiter_filter",
-                    "settings": {
-                        "threshold": -6.0,
-                        "release_time": 60
-                    },
-                    "mixers": 0,
-                    "sync": 0,
-                    "flags": 0,
-                    "volume": 1.0,
-                    "balance": 0.5,
-                    "enabled": true,
-                    "muted": false,
-                    "push-to-mute": false,
-                    "push-to-mute-delay": 0,
-                    "push-to-talk": false,
-                    "push-to-talk-delay": 0,
-                    "hotkeys": {},
-                    "deinterlace_mode": 0,
-                    "deinterlace_field_order": 0,
-                    "monitoring_type": 0,
-                    "monitoring_enabled": false,
-                    "private_settings": {}
-                }
-            ]
-        },
         {
             "prev_ver": 553648131,
             "name": "Webcam",
@@ -324,7 +73,69 @@
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
             "monitoring_enabled": false,
-            "private_settings": {}
+            "private_settings": {},
+            "filters": [
+                {
+                    "prev_ver": 553648131,
+                    "name": "Circle Crop",
+                    "uuid": "a2e5769e-b244-4588-bbe5-30a9ff93298e",
+                    "id": "crop_filter",
+                    "versioned_id": "crop_filter",
+                    "settings": {
+                        "bottom": 0,
+                        "left": 280,
+                        "right": 280,
+                        "top": 0,
+                        "relative": true
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Circle Mask",
+                    "uuid": "3466e794-f315-458d-9dd2-81215bd09716",
+                    "id": "mask_filter",
+                    "versioned_id": "mask_filter_v2",
+                    "settings": {
+                        "image_path": "{{ROOT}}/Overlays/cam_circle_mask.png",
+                        "stretch": true,
+                        "type": "mask_alpha_filter.effect"
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                }
+            ]
         },
         {
             "prev_ver": 553648131,
@@ -444,19 +255,19 @@
         {
             "prev_ver": 553648131,
             "name": "Live Subs",
-            "uuid": "9d3c6f2e-7b41-4a8e-b5d2-1f6a0c84e3b7",
+            "uuid": "c9771888-8b90-4882-addb-1cf0caa49a33",
             "id": "browser_source",
             "versioned_id": "browser_source",
             "settings": {
-                "url": "{{LIVE_SUBS_URL}}",
                 "is_local_file": false,
-                "width": 512,
-                "height": 56,
-                "css": "",
+                "url": "{{LIVE_SUBS_URL}}",
+                "width": 640,
+                "height": 160,
                 "shutdown": false,
                 "restart_when_active": false,
-                "reroute_audio": false,
-                "webpage_control_level": 0
+                "webpage_control_level": 0,
+                "css": "",
+                "reroute_audio": false
             },
             "mixers": 255,
             "sync": 0,
@@ -469,7 +280,58 @@
             "push-to-mute-delay": 0,
             "push-to-talk": false,
             "push-to-talk-delay": 0,
-            "hotkeys": {},
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": [],
+                "ObsBrowser.Refresh": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Socials Row",
+            "uuid": "2364f1d7-44b8-47a4-874f-7f22ad8810d7",
+            "id": "browser_source",
+            "versioned_id": "browser_source",
+            "settings": {
+                "is_local_file": false,
+                "url": "{{SOCIALS_URL}}",
+                "width": 384,
+                "height": 56,
+                "shutdown": false,
+                "restart_when_active": false,
+                "webpage_control_level": 0,
+                "css": "",
+                "reroute_audio": false
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": [],
+                "ObsBrowser.Refresh": []
+            },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
@@ -529,15 +391,17 @@
             "settings": {
                 "resolution": "1920x1080",
                 "last_resolution": "1920x1080",
-                "use_custom_audio_device": true,
-                "audio_device_id": "{{CAPTURE_AUDIO_ID}}",
+                "use_custom_audio_device": false,
+                "audio_device_id": "",
                 "video_device_id": "{{CAPTURE_ID}}",
                 "last_video_device_id": "{{CAPTURE_ID}}",
-                "frame_interval": -1,
+                "frame_interval": 166667,
                 "res_type": 1,
+                "video_format": 301,
                 "active": true,
                 "color_space": "709",
-                "color_range": "full"
+                "color_range": "full",
+                "audio_output_mode": 0
             },
             "mixers": 255,
             "sync": 0,
@@ -545,7 +409,7 @@
             "volume": 0.543346107006073,
             "balance": 0.5,
             "enabled": true,
-            "muted": false,
+            "muted": true,
             "push-to-mute": false,
             "push-to-mute-delay": 0,
             "push-to-talk": false,
@@ -567,8 +431,8 @@
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
-            "monitoring_type": 2,
-            "monitoring_enabled": true,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
             "private_settings": {},
             "filters": [
                 {
@@ -578,17 +442,17 @@
                     "id": "color_filter",
                     "versioned_id": "color_filter_v2",
                     "settings": {
-                        "gamma": 0.0,
-                        "contrast": 0.12,
+                        "gamma": 0.22,
+                        "contrast": 0.0,
                         "brightness": 0.0,
-                        "saturation": 0.45
+                        "saturation": 0.0
                     },
                     "mixers": 0,
                     "sync": 0,
                     "flags": 0,
                     "volume": 1.0,
                     "balance": 0.5,
-                    "enabled": true,
+                    "enabled": false,
                     "muted": false,
                     "push-to-mute": false,
                     "push-to-mute-delay": 0,
@@ -639,8 +503,10 @@
                         "record_mode": 3,
                         "stream_mode": 0,
                         "replay_buffer": false,
-                        "different_audio": false,
+                        "different_audio": true,
                         "bf": 2,
+                        "audio_source": "Game Audio (Clean)",
+                        "audio_track": 6,
                         "path": "{{CLEAN_DIR}}",
                         "filename_formatting": "%CCYY-%MM-%DD_%hh-%mm-%ss_clean",
                         "rec_format": "hybrid_mp4",
@@ -656,7 +522,7 @@
                         "keyint_sec": 2,
                         "latency": "normal",
                         "bframes": 2,
-                        "audio_bitrate": 192
+                        "audio_bitrate": 320
                     },
                     "mixers": 0,
                     "sync": 0,
@@ -707,69 +573,365 @@
         },
         {
             "prev_ver": 553648131,
+            "name": "Mic",
+            "uuid": "c4a9e3d1-7b2f-4f6e-8a15-3e9b6c2d8f40",
+            "id": "wasapi_input_capture",
+            "versioned_id": "wasapi_input_capture",
+            "settings": {
+                "device_id": "{{MIC_ID}}",
+                "use_device_timing": true
+            },
+            "mixers": 1,
+            "sync": 0,
+            "flags": 0,
+            "volume": 0.14798660576343536,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {},
+            "filters": [
+                {
+                    "prev_ver": 553648131,
+                    "name": "Cut Whistle",
+                    "uuid": "8ccf79f3-a2f3-4c6f-a5fb-655828c401ce",
+                    "id": "basic_eq_filter",
+                    "versioned_id": "basic_eq_filter",
+                    "settings": {
+                        "low": 0.0,
+                        "mid": 0.0,
+                        "high": -15.0
+                    },
+                    "mixers": 255,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Noise Suppression",
+                    "uuid": "27b72422-1549-44a3-a089-12f6f3d682d3",
+                    "id": "noise_suppress_filter",
+                    "versioned_id": "noise_suppress_filter_v2",
+                    "settings": {
+                        "method": "rnnoise"
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Noise Gate",
+                    "uuid": "be00a12c-81ea-4cf1-a02b-8587a1c47f14",
+                    "id": "noise_gate_filter",
+                    "versioned_id": "noise_gate_filter",
+                    "settings": {
+                        "open_threshold": -40.0,
+                        "close_threshold": -46.0,
+                        "attack_time": 25,
+                        "hold_time": 200,
+                        "release_time": 150
+                    },
+                    "mixers": 255,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Gain",
+                    "uuid": "8acabe0d-2b10-494f-b383-b0b31c0c1dd0",
+                    "id": "gain_filter",
+                    "versioned_id": "gain_filter",
+                    "settings": {
+                        "db": 12.0
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Compressor",
+                    "uuid": "040df6ca-b44a-4d68-ac32-0c558208607d",
+                    "id": "compressor_filter",
+                    "versioned_id": "compressor_filter",
+                    "settings": {
+                        "ratio": 4.0,
+                        "threshold": -18.0,
+                        "attack_time": 6,
+                        "release_time": 60,
+                        "output_gain": 10.0
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                },
+                {
+                    "prev_ver": 553648131,
+                    "name": "Limiter",
+                    "uuid": "f3cd74f2-cc3c-4d66-883e-b54f2065b563",
+                    "id": "limiter_filter",
+                    "versioned_id": "limiter_filter",
+                    "settings": {
+                        "threshold": -3.0,
+                        "release_time": 60
+                    },
+                    "mixers": 0,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                }
+            ]
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Game Audio",
+            "uuid": "76a5d3cf-17dc-4f7a-8ff1-d907d7f3f75b",
+            "id": "wasapi_input_capture",
+            "versioned_id": "wasapi_input_capture",
+            "settings": {
+                "device_id": "{{CAPTURE_AUDIO_ID}}"
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 0.7973156571388245,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {},
+            "filters": [
+                {
+                    "prev_ver": 553648131,
+                    "name": "Limiter",
+                    "uuid": "be76c6d1-98e3-4f18-96a0-f485bceeb4ea",
+                    "id": "limiter_filter",
+                    "versioned_id": "limiter_filter",
+                    "settings": {
+                        "threshold": -6.0,
+                        "release_time": 60
+                    },
+                    "mixers": 255,
+                    "sync": 0,
+                    "flags": 0,
+                    "volume": 1.0,
+                    "balance": 0.5,
+                    "enabled": true,
+                    "muted": false,
+                    "push-to-mute": false,
+                    "push-to-mute-delay": 0,
+                    "push-to-talk": false,
+                    "push-to-talk-delay": 0,
+                    "hotkeys": {},
+                    "deinterlace_mode": 0,
+                    "deinterlace_field_order": 0,
+                    "monitoring_type": 0,
+                    "monitoring_enabled": false,
+                    "private_settings": {}
+                }
+            ]
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Webcam Ring",
+            "uuid": "3b852bb2-8d72-4408-aa16-af04edd2b277",
+            "id": "browser_source",
+            "versioned_id": "browser_source",
+            "settings": {
+                "is_local_file": false,
+                "url": "{{RING_URL}}",
+                "width": 384,
+                "height": 384,
+                "shutdown": false,
+                "restart_when_active": false,
+                "webpage_control_level": 0,
+                "css": "",
+                "reroute_audio": false
+            },
+            "mixers": 255,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": [],
+                "ObsBrowser.Refresh": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Game Audio (Clean)",
+            "uuid": "17272ead-b965-4b6f-b28f-998273d72b75",
+            "id": "wasapi_input_capture",
+            "versioned_id": "wasapi_input_capture",
+            "settings": {
+                "device_id": "{{CAPTURE_AUDIO_ID}}"
+            },
+            "mixers": 224,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
             "name": "Game",
             "uuid": "a3c7e9b2-6d4f-4e1a-8b5c-9f2d7a1e4c36",
             "id": "scene",
             "versioned_id": "scene",
             "settings": {
-                "id_counter": 8,
+                "id_counter": 13,
                 "custom_size": false,
                 "items": [
-                    {
-                        "name": "Game Capture",
-                        "source_uuid": "e2d8f6a3-1c4b-4a7e-b9d2-5f0c3a8e6b21",
-                        "visible": false,
-                        "locked": false,
-                        "rot": 0.0,
-                        "scale_ref": {
-                            "x": 1920.0,
-                            "y": 1080.0
-                        },
-                        "align": 5,
-                        "bounds_type": 2,
-                        "bounds_align": 0,
-                        "bounds_crop": false,
-                        "crop_left": 0,
-                        "crop_top": 0,
-                        "crop_right": 0,
-                        "crop_bottom": 0,
-                        "id": 1,
-                        "group_item_backup": false,
-                        "pos": {
-                            "x": 0.0,
-                            "y": 0.0
-                        },
-                        "pos_rel": {
-                            "x": -1.7777777910232544,
-                            "y": -1.0
-                        },
-                        "scale": {
-                            "x": 1.0,
-                            "y": 1.0
-                        },
-                        "scale_rel": {
-                            "x": 1.0,
-                            "y": 1.0
-                        },
-                        "bounds": {
-                            "x": 1920.0,
-                            "y": 1080.0
-                        },
-                        "bounds_rel": {
-                            "x": 3.555555582046509,
-                            "y": 2.0
-                        },
-                        "scale_filter": "disable",
-                        "blend_method": "default",
-                        "blend_type": "normal",
-                        "show_transition": {
-                            "duration": 0
-                        },
-                        "hide_transition": {
-                            "duration": 0
-                        },
-                        "private_settings": {}
-                    },
                     {
                         "name": "Capture Card",
                         "source_uuid": "169e2757-817d-4ca4-ae88-f412ef9ed75e",
@@ -846,12 +1008,12 @@
                         "id": 2,
                         "group_item_backup": false,
                         "pos": {
-                            "x": 1408.0,
-                            "y": 792.0
+                            "x": 1542.0,
+                            "y": 702.0
                         },
                         "pos_rel": {
-                            "x": 0.8296296000480652,
-                            "y": 0.46666666865348816
+                            "x": 1.0777777433395386,
+                            "y": 0.30000001192092896
                         },
                         "scale": {
                             "x": 1.0,
@@ -862,12 +1024,12 @@
                             "y": 1.0
                         },
                         "bounds": {
-                            "x": 512.0,
-                            "y": 288.0
+                            "x": 352.0,
+                            "y": 352.0
                         },
                         "bounds_rel": {
-                            "x": 0.9481481313705444,
-                            "y": 0.5333333611488342
+                            "x": 0.6518518328666687,
+                            "y": 0.6518518328666687
                         },
                         "scale_filter": "disable",
                         "blend_method": "default",
@@ -883,7 +1045,7 @@
                     {
                         "name": "Webcam Border",
                         "source_uuid": "15df0f69-41c8-48b6-84c8-40bb97f9bd85",
-                        "visible": true,
+                        "visible": false,
                         "locked": true,
                         "rot": 0.0,
                         "scale_ref": {
@@ -901,8 +1063,8 @@
                         "id": 6,
                         "group_item_backup": false,
                         "pos": {
-                            "x": 1389.0,
-                            "y": 778.5
+                            "x": 1389.14,
+                            "y": 778.69
                         },
                         "pos_rel": {
                             "x": 0.7947071194648743,
@@ -991,8 +1153,63 @@
                         "private_settings": {}
                     },
                     {
-                        "name": "Live Subs",
-                        "source_uuid": "9d3c6f2e-7b41-4a8e-b5d2-1f6a0c84e3b7",
+                        "name": "Mic",
+                        "source_uuid": "c4a9e3d1-7b2f-4f6e-8a15-3e9b6c2d8f40",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 1920.0,
+                            "y": 1080.0
+                        },
+                        "align": 5,
+                        "bounds_type": 2,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 8,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "pos_rel": {
+                            "x": -1.7777777910232544,
+                            "y": -1.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 1920.0,
+                            "y": 1080.0
+                        },
+                        "bounds_rel": {
+                            "x": 3.555555582046509,
+                            "y": 2.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    },
+                    {
+                        "name": "Game Audio",
+                        "source_uuid": "76a5d3cf-17dc-4f7a-8ff1-d907d7f3f75b",
                         "visible": true,
                         "locked": false,
                         "rot": 0.0,
@@ -1008,15 +1225,235 @@
                         "crop_top": 0,
                         "crop_right": 0,
                         "crop_bottom": 0,
-                        "id": 8,
+                        "id": 9,
                         "group_item_backup": false,
                         "pos": {
-                            "x": 1408.0,
-                            "y": 752.0
+                            "x": 0.0,
+                            "y": 0.0
                         },
                         "pos_rel": {
-                            "x": 0.8296296296296296,
-                            "y": 0.3925925925925926
+                            "x": -1.7777777910232544,
+                            "y": -1.0
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "bounds_rel": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    },
+                    {
+                        "name": "Live Subs",
+                        "source_uuid": "c9771888-8b90-4882-addb-1cf0caa49a33",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 1920.0,
+                            "y": 1080.0
+                        },
+                        "align": 5,
+                        "bounds_type": 0,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 10,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 1280.0,
+                            "y": 10.0
+                        },
+                        "pos_rel": {
+                            "x": 0.5925925970077515,
+                            "y": -0.9814814925193787
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "bounds_rel": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    },
+                    {
+                        "name": "Socials Row",
+                        "source_uuid": "2364f1d7-44b8-47a4-874f-7f22ad8810d7",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 1920.0,
+                            "y": 1080.0
+                        },
+                        "align": 5,
+                        "bounds_type": 0,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 11,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 1526.0,
+                            "y": 638.0
+                        },
+                        "pos_rel": {
+                            "x": 1.0481481552124023,
+                            "y": 0.1814814805984497
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "bounds_rel": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    },
+                    {
+                        "name": "Webcam Ring",
+                        "source_uuid": "3b852bb2-8d72-4408-aa16-af04edd2b277",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 1920.0,
+                            "y": 1080.0
+                        },
+                        "align": 5,
+                        "bounds_type": 0,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 12,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 1526.0,
+                            "y": 686.0
+                        },
+                        "pos_rel": {
+                            "x": 1.0481481552124023,
+                            "y": 0.27037036418914795
+                        },
+                        "scale": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "bounds_rel": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
+                    },
+                    {
+                        "name": "Game Audio (Clean)",
+                        "source_uuid": "17272ead-b965-4b6f-b28f-998273d72b75",
+                        "visible": true,
+                        "locked": false,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 1920.0,
+                            "y": 1080.0
+                        },
+                        "align": 5,
+                        "bounds_type": 0,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 13,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "pos_rel": {
+                            "x": -1.7777777910232544,
+                            "y": -1.0
                         },
                         "scale": {
                             "x": 1.0,
@@ -1060,8 +1497,6 @@
             "push-to-talk-delay": 0,
             "hotkeys": {
                 "OBSBasic.SelectScene": [],
-                "libobs.show_scene_item.1": [],
-                "libobs.hide_scene_item.1": [],
                 "libobs.show_scene_item.7": [],
                 "libobs.hide_scene_item.7": [],
                 "libobs.show_scene_item.2": [],
@@ -1069,7 +1504,19 @@
                 "libobs.show_scene_item.6": [],
                 "libobs.hide_scene_item.6": [],
                 "libobs.show_scene_item.4": [],
-                "libobs.hide_scene_item.4": []
+                "libobs.hide_scene_item.4": [],
+                "libobs.show_scene_item.8": [],
+                "libobs.hide_scene_item.8": [],
+                "libobs.show_scene_item.9": [],
+                "libobs.hide_scene_item.9": [],
+                "libobs.show_scene_item.10": [],
+                "libobs.hide_scene_item.10": [],
+                "libobs.show_scene_item.11": [],
+                "libobs.hide_scene_item.11": [],
+                "libobs.show_scene_item.12": [],
+                "libobs.hide_scene_item.12": [],
+                "libobs.show_scene_item.13": [],
+                "libobs.hide_scene_item.13": []
             },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
@@ -1374,7 +1821,7 @@
     "saved_projectors": [],
     "preview_locked": false,
     "scaling_enabled": false,
-    "scaling_level": -21,
+    "scaling_level": -12,
     "scaling_off_x": 0.0,
     "scaling_off_y": 0.0,
     "virtual-camera": {
@@ -1398,7 +1845,7 @@
                             "key": "OBS_KEY_O"
                         }
                     ],
-                    "share_main_encoder": true
+                    "share_main_encoder": false
                 }
             }
         ],
@@ -1431,5 +1878,15 @@
         "x": 1920,
         "y": 1080
     },
-    "version": 2
+    "version": 2,
+    "advance_obs": {
+        "exported_from": "AO_PS5.json",
+        "device_hints": {
+            "webcam": "Logi C270 HD WebCam",
+            "capture": "USB3 Video",
+            "mic": "Microphone (Audio Array AM-C1 Device)",
+            "capture_audio": "Digital Audio Interface (USB3 Digital Audio)"
+        },
+        "note": "made by export_setup.py from a working PC; install.py fills the {{...}} values"
+    }
 }

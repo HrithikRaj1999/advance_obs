@@ -1,0 +1,96 @@
+<!doctype html>
+<!-- ADVANCE OBS - "Socials Row" ON THE STREAM: a Browser source in the Game scene, centred just above the round webcam.
+     Same name everywhere (case aside) -> ONE short line, centred:  [Instagram][YouTube][Kick] name
+     Different names (or ?full=1) -> one line, right-aligned:  [Instagram] ?ig=NAME   [YouTube] ?yt=NAME   [Kick] ?kick=NAME
+     ?stack=1 = one platform per line instead (logos under each other).
+     A platform shows only when its name is given. With no name at all, your socials.png banner shows.
+     Shrinks to fit the source. Needs no server.
+     The installer fills the names from settings.json: "instagram", "youtube_name", "kick_channel". -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Socials</title>
+<style>
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
+  #wrap { position:absolute; inset:0 10px 0 0; display:flex; align-items:center; justify-content:flex-end; }
+  #box { display:flex; flex-direction:row; align-items:center; gap:20px; white-space:nowrap;
+         transform-origin:right center; opacity:0; transition:opacity .5s;
+         font:italic 700 28px "Segoe UI", "Arial Black", Arial, sans-serif; color:#fff;
+         text-shadow: 1px 2px 0 #7d7d87, 0 0 3px rgba(0,0,0,.6); }
+  body.stack #wrap { inset:0 0 4px 0; align-items:flex-end; justify-content:center; }
+  body.stack #box { flex-direction:column; align-items:flex-start; gap:4px; transform-origin:center bottom; }
+  #box.on { opacity:1; }
+  .line { display:flex; align-items:center; gap:10px; }
+  .line[hidden] { display:none; }
+  .ico { width:38px; height:31px; flex:none; display:flex; align-items:center; justify-content:center; }
+  .ico svg { filter:drop-shadow(1px 2px 0 #4a4a55); }
+  .name { position:relative; top:-2px; }
+  #soc { height:46px; }
+  body.one #wrap { inset:0; justify-content:center; }
+  body.one #box { gap:4px; transform-origin:center center; }
+  body.one .line .name { display:none; }
+  #handle { margin-left:8px; position:relative; top:-2px; }
+  #handle[hidden] { display:none; }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="box">
+  <div class="line" id="png" hidden><img id="soc" alt=""></div>
+  <div class="line" id="ig" hidden>
+    <span class="ico"><svg width="31" height="31" viewBox="0 0 24 24"><defs>
+      <radialGradient id="igg" cx="28%" cy="105%" r="140%"><stop offset="0" stop-color="#fdf497"/><stop offset=".08" stop-color="#fdf497"/>
+        <stop offset=".45" stop-color="#fd5949"/><stop offset=".62" stop-color="#d6249f"/><stop offset=".9" stop-color="#285aeb"/></radialGradient></defs>
+      <rect width="24" height="24" rx="6.5" fill="url(#igg)"/>
+      <rect x="5" y="5" width="14" height="14" rx="4.2" fill="none" stroke="#fff" stroke-width="1.9"/>
+      <circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.9"/><circle cx="16.4" cy="7.6" r="1.05" fill="#fff"/></svg></span>
+    <span class="name"></span>
+  </div>
+  <div class="line" id="yt" hidden>
+    <span class="ico"><svg width="36" height="25" viewBox="0 0 34 24"><rect width="34" height="24" rx="7" fill="#ff0033"/>
+      <path d="M13.5 6.5 23 12l-9.5 5.5z" fill="#fff"/></svg></span>
+    <span class="name"></span>
+  </div>
+  <div class="line" id="kick" hidden>
+    <span class="ico"><svg width="31" height="31" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#53fc18"/>
+      <path d="M6 5H10V10H12V7H14V5H18V9H16V11H14V13H16V15H18V19H14V17H12V14H10V19H6Z" fill="#0b0d10"/></svg></span>
+    <span class="name"></span>
+  </div>
+  <span id="handle" hidden></span>
+</div></div>
+<script>
+  const params = new URLSearchParams(location.search);
+  const $ = (id) => document.getElementById(id);
+  const ok = (s) => /^[\w.@-]{1,64}$/.test(s);
+  if (params.get("stack")) document.body.classList.add("stack");
+
+  function fit() {
+    const box = $("box"), wrap = $("wrap");
+    box.style.transform = "";
+    const k = Math.min(1, wrap.clientWidth / box.scrollWidth, (wrap.clientHeight - 4) / box.scrollHeight);
+    if (k < 1) box.style.transform = "scale(" + k.toFixed(3) + ")";
+    box.classList.add("on");
+  }
+
+  let any = false;
+  const names = [];
+  for (const id of ["ig", "yt", "kick"]) {
+    const v = (params.get(id) || "").trim();
+    if (ok(v)) { $(id).querySelector(".name").textContent = v; $(id).hidden = false; any = true; names.push(v); }
+  }
+  // the same name on every platform: the logos side by side + the name once (its most used spelling)
+  if (names.length > 1 && !params.get("full") && !params.get("stack")
+      && names.every((n) => n.toLowerCase() === names[0].toLowerCase())) {
+    const count = (n) => names.filter((m) => m === n).length;
+    $("handle").textContent = names.reduce((a, b) => (count(b) > count(a) ? b : a));
+    $("handle").hidden = false;
+    document.body.classList.add("one");
+  }
+  if (!any) {                                    // no names at all: use your socials.png banner
+    $("soc").onload = () => { $("png").hidden = false; fit(); };
+    $("soc").src = "socials.png";
+  }
+  if (document.fonts) document.fonts.ready.then(fit); else fit();
+  window.addEventListener("resize", fit);
+</script>
+</body>
+</html>

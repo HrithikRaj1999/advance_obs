@@ -1,7 +1,13 @@
 @echo off
-rem Advance OBS installer: checks what is needed, then sets up OBS (God Mode / PS5 / PC Game).
-rem Close OBS first. Your old OBS files are backed up before anything is changed.
+rem Advance OBS installer.
+rem   Double-click: the installer window (installer.ps1) - checks this PC, installs what is missing, sets up OBS.
+rem   With options (e.g. Install.bat --yes): the console installer (install.py, options in its header).
+rem Your old OBS files are backed up before anything is changed.
 cd /d "%~dp0"
+if "%~1"=="" (
+    start "" powershell.exe -NoProfile -ExecutionPolicy Bypass -STA -WindowStyle Hidden -File "%~dp0installer.ps1"
+    exit /b
+)
 where py >nul 2>nul
 if %errorlevel%==0 (
     py -3 -I install.py %*

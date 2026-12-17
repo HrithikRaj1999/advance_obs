@@ -33,6 +33,52 @@ local function switch_to(name)
     end
 end
 
+-- A new monitor, or a monitor on another port, gets a new Windows id. A Display Capture still
+-- saved with the old id shows NOTHING (2026-12-16: RE9 stream black after the new Samsung took
+-- the Gigabyte's port). So every Display Capture is kept on the main monitor (the one at 0,0,
+-- where full-screen games run). 2026-12-17: it used to move only a capture whose monitor was gone;
+-- God of War went black because the capture sat on the 2nd (still connected) monitor after a
+-- screen change. While OBS runs, screen_watch.py does the same every few seconds.
+local function fix_display_captures()
+    local sources = obs.obs_enum_sources()
+    if sources == nil then return end
+    for _, src in ipairs(sources) do
+        if obs.obs_source_get_unversioned_id(src) == "monitor_capture" then
+            local s = obs.obs_source_get_settings(src)
+            local cur = obs.obs_data_get_string(s, "monitor_id")
+            local props = obs.obs_source_properties(src)
+            local p = props ~= nil and obs.obs_properties_get(props, "monitor_id") or nil
+            if p ~= nil then
+                local found, main, first = false, nil, nil
+                for i = 0, obs.obs_property_list_item_count(p) - 1 do
+                    local v = obs.obs_property_list_item_string(p, i) or ""
+                    local label = obs.obs_property_list_item_name(p, i) or ""
+                    if v ~= "" then
+                        if v == cur then found = true end
+                        if first == nil then first = v end
+                        if main == nil and (label:find("Primary", 1, true) or label:find("@ 0,0", 1, true)) then
+                            main = v
+                        end
+                    end
+                end
+                local pick = main or first
+                if pick ~= nil and pick ~= cur and (main ~= nil or not found) then
+                    local ns = obs.obs_data_create()
+                    obs.obs_data_set_string(ns, "monitor_id", pick)
+                    obs.obs_source_update(src, ns)
+                    obs.obs_data_release(ns)
+                    obs.script_log(obs.LOG_WARNING, "Display Capture '" .. obs.obs_source_get_name(src) ..
+                        "': " .. (found and "it was on another monitor" or "its monitor is not connected") ..
+                        ", switched to the main monitor")
+                end
+            end
+            if props ~= nil then obs.obs_properties_destroy(props) end
+            obs.obs_data_release(s)
+        end
+    end
+    obs.source_list_release(sources)
+end
+
 -- the scene transition (e.g. a 300 ms Fade) would show the game/face while fading into the
 -- Intro, so the Intro is switched to with a Cut and the user's transition is put back once the
 -- output has started (or failed to start)
@@ -285,6 +331,22 @@ local function clean_source()
         end
         obs.source_list_release(list)
     end
+    if found == nil then
+        -- or a scene: PC Game's "Game Feed" (Game Capture over Display Capture = the game only)
+        local scenes = obs.obs_frontend_get_scenes()
+        if scenes ~= nil then
+            for _, s in ipairs(scenes) do
+                if found == nil then
+                    local f = obs.obs_source_get_filter_by_name(s, CLEAN_FILTER)
+                    if f ~= nil then
+                        obs.obs_source_release(f)
+                        found = obs.obs_source_get_ref(s)
+                    end
+                end
+            end
+            obs.source_list_release(scenes)
+        end
+    end
     return found
 end
 
@@ -378,6 +440,18 @@ local function start_stop_helper()
     end
 end
 
+-- Keeps every Display Capture on the main monitor while OBS runs (screens or HDR changed mid-stream).
+-- It quits when this OBS closes; a 2nd copy for the same OBS exits at once.
+local SCREEN_WATCH = script_path() .. "screen_watch.py"
+
+local function start_screen_watch()
+    if not file_exists(SCREEN_WATCH) then return end
+    if run_hidden('"' .. PYTHONW:gsub("/", "\\") .. '" -I "' .. SCREEN_WATCH:gsub("/", "\\") .. '" --obs-pid ' ..
+                  tostring(ffi.C.GetCurrentProcessId())) then
+        obs.script_log(obs.LOG_INFO, "Screen watch: started (Display Capture stays on the main monitor)")
+    end
+end
+
 local function sync_titles()
     local title = obs_broadcast_title()
     if title == "" then
@@ -435,6 +509,17 @@ local function start_extra_streams(main_venc, main_aenc)
             -- platforms with identical encoder settings (Kick + Twitch at 6000 kbps) share ONE
             -- encode: the laptop GPU has a single NVENC chip, also busy with YouTube + clean recording
             local scaled = d.scale and d.width > 0 and d.height > 0
+            -- 2026-12-17: the PC Game canvas follows the monitor (2560x1440 / 4K) so RECORDINGS keep the
+            -- game's full resolution; streams stay 1080p (YouTube = OBS's Rescale Output 1920x1080), so an
+            -- unscaled extra stream gets the same 1080p here
+            if not scaled then
+                local ovi = obs.obs_video_info()
+                if obs.obs_get_video_info(ovi) and ovi.output_height > 1080 then
+                    d.height = 1080
+                    d.width = math.floor(ovi.output_width * 1080 / ovi.output_height / 2 + 0.5) * 2
+                    scaled = true
+                end
+            end
             local ekey = d.venc_id .. "|" .. (d.venc_settings ~= nil and obs.obs_data_get_json(d.venc_settings) or "") ..
                 "|" .. (scaled and (d.width .. "x" .. d.height) or "full") .. "|" .. tostring(d.fps_div)
             local sh = shared_enc[ekey]
@@ -510,6 +595,13 @@ local function stop_extra_streams()
 end
 
 local function on_event(event)
+    -- monitor changed since the last time? (at OBS start, setup switch, Start Streaming/Recording)
+    if event == obs.OBS_FRONTEND_EVENT_FINISHED_LOADING
+        or event == obs.OBS_FRONTEND_EVENT_SCENE_COLLECTION_CHANGED
+        or event == obs.OBS_FRONTEND_EVENT_STREAMING_STARTING
+        or event == obs.OBS_FRONTEND_EVENT_RECORDING_STARTING then
+        fix_display_captures()
+    end
     if event == obs.OBS_FRONTEND_EVENT_STREAMING_STOPPING
         or event == obs.OBS_FRONTEND_EVENT_STREAMING_STOPPED then
         stop_extra_streams()
@@ -665,8 +757,10 @@ function script_load(settings)
     obs.obs_hotkey_load(hotkey_id, saved)
     obs.obs_data_array_release(saved)
     obs.obs_frontend_add_event_callback(on_event)
+    fix_display_captures()   -- a script reload mid-session (at OBS start the sources load later)
     start_chat_server()
     start_stop_helper()
+    start_screen_watch()
 end
 
 function script_unload()

@@ -42,6 +42,7 @@ VIEWERS_EVERY = 10       # s, while streaming: YouTube + Kick "watching now" (an
 SUBS_EVERY = 60          # s, while streaming: YouTube subscribers
 IDLE_EVERY = 600         # s, when not streaming: subs / followers
 STARTED = time.strftime("%Y%m%d%H%M%S")
+SETTINGS_FILE = os.path.join(ROOT, "settings.json")
 
 
 def log(msg):
@@ -77,9 +78,15 @@ def short(e):
 def load_settings():
     try:
         with open(os.path.join(ROOT, "settings.json"), encoding="utf-8-sig") as f:
-            return json.load(f)
+            st = json.load(f)
     except (OSError, ValueError):
         return {}
+    # a platform switched off in the installer ("youtube": false / "kick": false) counts as no channel:
+    # no chat, no viewers, no subscriber count for it
+    for on, ch in (("youtube", "youtube_channel"), ("kick", "kick_channel")):
+        if st.get(on) is False:
+            st[ch] = ""
+    return st
 
 
 def load_module(name, path):
@@ -163,7 +170,13 @@ def youtube_subs():
     v = re.search(r'"INNERTUBE_CLIENT_VERSION":"([\d.]+)"', html)
     if v:
         YT["client"] = v.group(1)
-    m = re.search(r'"content":"([\d.,]+)\s?([KMB]?) subscribers?"', html)
+    # YouTube serves 2 page versions at random (seen 2026-12-14): the header has "content":"35 subscribers",
+    # or only "accessibilityLabel":"35 subscribers, 499 videos". Try the header's own forms first.
+    for pat in (r'"accessibilityLabel":"([\d.,]+)\s?([KMB]?) subscribers?, [\d.,]+\s?[KMB]? videos?"',
+                r'"content":"([\d.,]+)\s?([KMB]?) subscribers?"'):
+        m = re.search(pat, html)
+        if m:
+            break
     if not m:
         return None   # hidden subscriber count, or YouTube changed its page
     n = int(round(float(m.group(1).replace(",", "")) * UNITS[m.group(2)]))
@@ -295,7 +308,10 @@ def stats_watcher():
                     new.update(yt_subs=y[0], yt_subs_text=y[1], yt_subs_exact=y[2])
                 note("yts", "" if y else "YouTube subscribers: not shown on the channel page")
             except Exception as e:
+                y = None
                 note("yts", "YouTube subscribers: " + short(e))
+            if not y:                    # no number this time: try again in 1 min, not 10
+                last_subs = now - (SUBS_EVERY if streaming else IDLE_EVERY) + 60
             if slug and not streaming:
                 put_kick(new, kick_stats(slug))
         with LOCK:
@@ -370,6 +386,24 @@ class ObsLink:
         return None
 
 
+AUTO_EXPORT = [False]       # main(): only the real server (default port), not a --port test copy
+
+
+def auto_export():
+    """OBS just closed (its scene files are saved): copy this setup into obs-templates (export_setup.py), so
+    the installer - and a new PC - always get the setup as you left it. No manual step."""
+    if load_settings().get("auto_export") is False:
+        return
+    try:
+        r = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "export_setup.py")], cwd=ROOT,
+                           capture_output=True, text=True, timeout=180, creationflags=0x08000000)
+        for line in (r.stdout or "").splitlines():
+            if line.strip():
+                log("templates: " + line.strip())
+    except Exception as e:
+        log("templates: export failed " + short(e))
+
+
 def look_up_youtube():
     b = stream_sync.youtube_live()
     if b and b.get("video_id") and (b.get("live") or b.get("upcoming")):
@@ -387,6 +421,8 @@ def watcher():
             unreachable_since = unreachable_since or now
             if not obs_running() or now - unreachable_since > 600:
                 log("OBS is closed - chat server stops")
+                if AUTO_EXPORT[0] and not obs_running():
+                    auto_export()
                 os._exit(0)
             time.sleep(5)
             continue
@@ -435,8 +471,18 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 page = open(PAGE, encoding="utf-8").read()
             except OSError as e:
                 return self._send(500, "live_chat.html missing: %s" % e, "text/plain; charset=utf-8")
-            brand = load_settings().get("brand") or "ADVANCE OBS"
+            st = load_settings()
+            brand = st.get("brand") or "ADVANCE OBS"
             page = page.replace("__KICK__", json.dumps(kick_channel())).replace("__BRAND__", json.dumps(brand))
+            # no YouTube channel / Kick channel in settings.json: the dock shows how to add them (and how to hide it)
+            page = page.replace("__YTSET__", json.dumps(bool((st.get("youtube_channel") or "").strip())))
+            # which chats the dock shows (installer: YouTube / Kick ticks + "chat in the Live Chat panel")
+            both = st.get("live_chat", True) is not False
+            page = page.replace("__YTCHAT__", json.dumps(st.get("youtube") is not False and
+                                                         st.get("live_chat_youtube", both) is not False))
+            page = page.replace("__KICKCHAT__", json.dumps(st.get("kick") is not False and
+                                                           st.get("live_chat_kick", both) is not False))
+            page = page.replace("__ROOT__", json.dumps(ROOT))
             return self._send(200, page, "text/html; charset=utf-8")
         if path == "/live.json":
             with LOCK:
@@ -445,7 +491,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 s["start"] = dict(STATS["start"])
             s["kick"] = kick_channel()
             # a new server or an edited page: the open dock / stream overlay reloads itself
-            s["rev"] = "%s-%d" % (STARTED, max([os.path.getmtime(f) for f in (PAGE, OVERLAY) if os.path.exists(f)] or [0]))
+            # (settings.json too: new channels from the installer show up without restarting OBS)
+            s["rev"] = "%s-%d" % (STARTED, max([os.path.getmtime(f) for f in (PAGE, OVERLAY, SETTINGS_FILE)
+                                                if os.path.exists(f)] or [0]))
             q = urllib.parse.parse_qs(query)
             tv, tk = (q.get("v") or [""])[0].strip(), (q.get("kick") or [""])[0].strip().lower()
             if (tv or tk) and re.fullmatch(r"[\w-]{0,64}", tv) and re.fullmatch(r"[\w-]{0,64}", tk):
@@ -495,6 +543,7 @@ def main(argv):
         srv = Server(("127.0.0.1", port), Handler)
     except OSError:
         return 0   # already running
+    AUTO_EXPORT[0] = port == PORT
     log("chat server on http://localhost:%d (YouTube + Kick '%s', viewers + subs)" % (port, kick_channel()))
     threading.Thread(target=watcher, daemon=True).start()
     threading.Thread(target=stats_watcher, daemon=True).start()

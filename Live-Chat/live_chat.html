@@ -4,6 +4,7 @@
      (updates every 10 s while you stream). Subscriber / follower counts are on the stream itself
      (live_subs.html, above the webcam), not here. Drag the bar between the chats to resize; the button
      in the YouTube bar flips one-above-the-other / side by side. Both are remembered.
+     No YouTube / Kick channel in settings.json: that side shows how to add it (and how to hide this panel).
      Testing: ?v=VIDEO_ID (any live YouTube video), ?kick=CHANNEL (any Kick channel), ?layout=side|stacked. -->
 <html lang="en">
 <head>
@@ -56,6 +57,13 @@
   body.side .pane { min-height:0; min-width:120px; }
   body.side .split { width:7px; height:auto; cursor:col-resize; }
   body.side .split::after { left:2px; top:50%; width:3px; height:36px; margin:-18px 0 0 0; }
+  /* setup guide: shown instead of a chat whose channel is not set yet */
+  .guide { text-align:left; max-width:330px; color:var(--fg); line-height:1.55; }
+  .guide h3 { margin:0 0 6px; font-size:13px; }
+  .guide ol { margin:0 0 8px; padding-left:18px; color:var(--dim); }
+  .guide code { color:var(--fg); background:var(--panel); border:1px solid var(--line); border-radius:3px;
+                padding:0 4px; font:11px Consolas, monospace; }
+  .guide .hide { margin-top:10px; padding-top:8px; border-top:1px solid var(--line); color:var(--dim); font-size:11px; }
   #down { display:none; position:fixed; left:0; right:0; bottom:0; padding:6px 8px; background:#5a1d1d;
           color:#fff; text-align:center; }
 </style>
@@ -82,7 +90,7 @@
       <span class="grow"></span><span id="kicklive" class="state live k" hidden>live</span><span id="kickname" class="state"></span></div>
     <div class="body">
       <iframe id="kf" title="Kick chat" hidden></iframe>
-      <div id="kmsg" class="msg">Set your Kick channel name in settings.json ("kick_channel").</div>
+      <div id="kmsg" class="msg"></div>
     </div>
   </section>
 </div>
@@ -91,6 +99,12 @@
   const params = new URLSearchParams(location.search);
   const forced = params.get("v") || "";                 // testing: any live YouTube video
   const KICK = (params.get("kick") || __KICK__ || "").toLowerCase();
+  // (typeof: an older chat_server.py that does not fill a value in yet leaves the page working)
+  const YTSET = params.get("v") ? true : (typeof __YTSET__ === "undefined" ? true : __YTSET__);     // settings.json has a YouTube channel
+  // which chats to show (installer ticks); ?only=yt|kick for testing
+  const SHOW = { yt: params.get("only") ? params.get("only") === "yt" : (typeof __YTCHAT__ === "undefined" || __YTCHAT__),
+                 kick: params.get("only") ? params.get("only") === "kick" : (typeof __KICKCHAT__ === "undefined" || __KICKCHAT__) };
+  const ROOT = __ROOT__;                                 // the Advance OBS folder (for the guide)
   const test = new URLSearchParams();
   if (forced) test.set("v", forced);
   if (params.get("kick")) test.set("kick", KICK);
@@ -101,10 +115,27 @@
   const fmt = (n) => has(n) ? Number(n).toLocaleString("en-US") : "–";
   let shown = "", rev = null;
 
+  // No channel set yet: a short guide instead of that chat, and how to hide this panel
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const bat = esc((ROOT || "the Advance OBS folder").replace(/[\\/]+$/, "") + "\\Install.bat")
+                .replace(/\\/g, "\\<wbr>");                  // a narrow panel breaks the path after a \\
+  const HIDE = '<div class="hide">Don\'t want this panel? OBS menu <b>Docks</b> &rarr; untick <b>Live Chat</b>. ' +
+               '(Or in the installer: untick <b>Show Live Chat panel</b>.)</div>';
+  function guide(what, field, example) {
+    return '<div class="guide"><h3>' + what + ' chat: add your channel</h3><ol>' +
+      '<li>Close OBS, then double-click <code>' + bat + '</code></li>' +
+      '<li>Type your <b>' + field + '</b> (e.g. <code>' + example + '</code>) and click <b>Install</b></li>' +
+      '<li>Open OBS again: the chat shows here by itself when you go live.</li></ol>' + HIDE + '</div>';
+  }
+  if (!YTSET) $("ytmsg").innerHTML = guide("YouTube", "YouTube channel", "@yourname");
+
   // Kick: kick.com's own popout chat
   if (KICK) {
     $("kf").src = "https://kick.com/popout/" + encodeURIComponent(KICK) + "/chat";
     $("kf").hidden = false; $("kmsg").hidden = true; $("kickname").textContent = KICK;
+  } else {
+    $("kmsg").innerHTML = guide("Kick", "Kick channel", "yourname");
+    $("kickname").textContent = "not set";
   }
 
   // YouTube: follow the live broadcast the server finds
@@ -118,6 +149,7 @@
                      "&embed_domain=" + encodeURIComponent(host) + "&dark_theme=1";
     }
     $("ytf").hidden = !shown; $("ytmsg").hidden = !!shown;
+    if (!YTSET) { label.textContent = "not set"; return; }   // the guide stays
     if (!shown) $("ytmsg").textContent = state === "waiting"
       ? "Looking for your live YouTube broadcast... (YouTube needs 10-60 s after you start)"
       : "YouTube chat appears here by itself when you go live.";
@@ -184,6 +216,14 @@
   } catch (e) {}
   const apply = () => panes.forEach((p, i) => p.style.flex = (sizes[i] * 1000).toFixed(1) + " 1 0px");
   apply();
+  // one chat switched off in the installer: the other one gets the whole panel (no bar, no flip button)
+  if (!(SHOW.yt && SHOW.kick)) {
+    if (!SHOW.yt) $("yt").style.display = "none";
+    if (!SHOW.kick) $("kick").style.display = "none";
+    splits.forEach((sp) => sp.style.display = "none");
+    $("flip").style.display = "none";
+    panes.forEach((p) => p.style.flex = "1 1 0px");
+  }
   splits.forEach((sp, k) => sp.addEventListener("pointerdown", (e) => {
     e.preventDefault(); document.body.classList.add("dragging");
     sp.setPointerCapture(e.pointerId);

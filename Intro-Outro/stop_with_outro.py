@@ -112,6 +112,8 @@ def on_question(hwnd, kind):
         streaming = bool(o.call("GetStreamStatus").get("outputActive"))
         rec = o.call("GetRecordStatus")
         recording, paused = bool(rec.get("outputActive")), bool(rec.get("outputPaused"))
+        # pure gameplay = the flag file of ask_clean_record.py (OBS's recording is no longer paused for it)
+        pure = os.path.exists(acr.PURE_FLAG)
         if (kind == "stream" and not streaming) or (kind == "record" and not recording):
             log("Stop %s: nothing to stop; OBS's question left to you" % kind)
             return
@@ -122,8 +124,10 @@ def on_question(hwnd, kind):
             why = "pressed during the Outro"
         elif kind == "record" and streaming:
             why = "you are live, so only the recording stops (its outro is added to the file)"
+        elif kind == "record" and pure:
+            why = "pure gameplay recording (the camera copy is deleted anyway)"
         elif kind == "record" and paused:
-            why = "pure gameplay recording (no camera picture)"
+            why = "the recording is paused (an Outro would not be recorded)"
         user32.PostMessageW(hwnd, WM_CLOSE, 0, 0)     # = "No": OBS keeps going, this helper decides
         if why:
             o.call("StopStream" if kind == "stream" else "StopRecord")

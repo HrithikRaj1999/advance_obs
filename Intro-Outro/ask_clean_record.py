@@ -10,11 +10,11 @@
 2) After Start Recording (--record): "What do you want to record?"
   At rest the filter is in mode 3 ("while OBS records"), so the clean file starts together with
   OBS's own recording and no gameplay is lost while the question is open.
-  PURE GAMEPLAY (or no answer in 20 s) -> OBS's own recording (camera + mic) is PAUSED
-        and only the clean file keeps going. Stop Recording ends it as usual; the few seconds of
-        camera copy are then deleted by auto_intro_outro.lua (flag file in %TEMP%).
-        (Source Record pauses its own file whenever OBS's recording pauses, so the clean file
-        is un-paused again through the plugin's WebSocket "record_unpause" request.)
+  PURE GAMEPLAY (or no answer in 20 s) -> the clean file is the one you keep. OBS's own recording
+        (camera + mic) keeps going quietly (OBS never shows "Paused"); at Stop Recording
+        auto_intro_outro.lua runs this script with --drop-camera, which deletes that camera copy
+        once the clean file is checked to be as long as the recording (flag file in %TEMP%).
+        Pause / Resume in OBS pause and resume both files.
   CAMERA + MIC -> OBS's recording (game + cam + mic + overlays) carries on; the clean
         file is switched off for this recording and its first few seconds are deleted.
 
@@ -29,8 +29,9 @@ reading the port and password from OBS's own config. Python standard library onl
   python  ask_clean_record.py --record --auto pure|camera   answer by itself after 1 s (testing)
   python  ask_clean_record.py --auto pure|stream            same for the stream question
   python  ask_clean_record.py --check          test the OBS connection, print the filter settings
+  pythonw ask_clean_record.py --drop-camera CAMERA.mp4 --clean CLEAN.mp4   (auto_intro_outro.lua, at Stop)
 """
-import base64, ctypes, glob, hashlib, json, os, queue, socket, struct, sys, threading, time
+import base64, ctypes, glob, hashlib, json, os, queue, shutil, socket, struct, subprocess, sys, threading, time
 
 SOURCE = ""                  # found by itself (the source with the filter below) or --source
 FILTER = "Clean Recording"
@@ -184,8 +185,10 @@ def ensure_source(obs):
             return SOURCE
         except RuntimeError:
             log("source %r has no %r filter, searching" % (SOURCE, FILTER))
-    for inp in obs.call("GetInputList").get("inputs", []):
-        name = inp.get("inputName", "")
+    names = [i.get("inputName", "") for i in obs.call("GetInputList").get("inputs", [])]
+    # or a scene: PC Game's "Game Feed" (Game Capture over Display Capture = the game only, never the desktop)
+    names += [sc.get("sceneName", "") for sc in obs.call("GetSceneList").get("scenes", [])]
+    for name in names:
         try:
             obs.call("GetSourceFilter", {"sourceName": name, "filterName": FILTER})
         except RuntimeError:
@@ -290,7 +293,11 @@ def unpause_clean(obs):
 
 
 def record_pure(t0, progress):
-    """OBS is recording (camera + mic). Keep only the clean file. Returns (clean_file, ok)."""
+    """OBS is recording (camera + mic). Keep only the clean file. Returns (clean_file, ok).
+    OBS's own recording is NOT paused any more: a "Paused" OBS made the user click Resume (2026-12-17), so the
+    camera copy keeps recording quietly and is deleted at Stop Recording (auto_intro_outro.lua runs
+    --drop-camera, which first checks that the clean file covers the whole recording). OBS's Pause / Resume
+    now pause and resume both files together."""
     obs = OBS()
     try:
         rs = obs.call("GetRecordStatus")
@@ -306,10 +313,6 @@ def record_pure(t0, progress):
                 clean = files[-1]
                 break
             time.sleep(0.5)
-        with open(PURE_FLAG, "w", encoding="utf-8") as f:
-            f.write(time.strftime("%Y-%m-%d %H:%M:%S pure gameplay\n"))
-        if not rs.get("outputPaused"):
-            obs.call("PauseRecord")               # camera copy stops; Source Record pauses too...
         live = obs.call("GetStreamStatus").get("outputActive")
         if not live:                              # no stream to watch the intro: show the game now
             try:
@@ -318,38 +321,90 @@ def record_pure(t0, progress):
                 log("could not switch to %s: %s" % (GAME_SCENE, e))
         progress("Keeping only the clean gameplay...")
         ok = False
-        for attempt in range(5):                  # ...so un-pause the clean file until it grows
-            time.sleep(0.6)
-            r = unpause_clean(obs)
-            if clean is None:
-                files = clean_files_created_since(folder, t0)
-                clean = files[-1] if files else None
-            a = b = size_of(clean) if clean else -1
-            for _ in range(8):                    # OBS writes the file in chunks: watch up to 4 s
-                time.sleep(0.5)
-                b = size_of(clean) if clean else -1
-                if clean and b > a >= 0:
-                    ok = True
+        if obs.call("GetRecordStatus").get("outputPaused"):
+            ok = clean is not None                # paused by you: the clean file is paused with it
+        else:
+            for attempt in range(3):              # is the clean file being written?
+                if clean is None:
+                    files = clean_files_created_since(folder, t0)
+                    clean = files[-1] if files else None
+                a = b = size_of(clean) if clean else -1
+                for _ in range(8):                # OBS writes the file in chunks: watch up to 4 s
+                    time.sleep(0.5)
+                    b = size_of(clean) if clean else -1
+                    if clean and b > a >= 0:
+                        ok = True
+                        break
+                log("pure: check %d, clean size %d -> %d" % (attempt + 1, a, b))
+                if ok:
                     break
-            log("pure: unpause try %d -> %s, clean size %d -> %d" % (attempt + 1, r, a, b))
-            if ok:
-                break
-        if not ok:
-            # no clean file (no picture from the game source?): never lose the recording - OBS's own
-            # camera + mic recording is resumed and kept instead
-            try:
-                os.remove(PURE_FLAG)
-            except OSError:
-                pass
-            try:
-                obs.call("ResumeRecord")
-            except RuntimeError as e:
-                log("could not resume OBS's recording: %s" % e)
+                log("pure: clean file not growing, record_unpause -> %s" % unpause_clean(obs))
+        if ok:                                    # tells auto_intro_outro.lua: delete the camera copy at Stop
+            with open(PURE_FLAG, "w", encoding="utf-8") as f:
+                f.write(time.strftime("%Y-%m-%d %H:%M:%S pure gameplay\n"))
+                f.write("clean=%s\n" % os.path.normpath(clean))
     finally:
         obs.close()
-    log("PURE GAMEPLAY: camera copy paused (deleted at Stop Recording), clean file %s" % clean if ok else
-        "PURE GAMEPLAY FAILED: clean file not growing (%s), OBS's camera + mic recording resumed and kept" % clean)
+    log("PURE GAMEPLAY: camera copy records quietly (deleted at Stop Recording once the clean file is checked), "
+        "clean file %s" % clean if ok else
+        "PURE GAMEPLAY FAILED: clean file not growing (%s), OBS's camera + mic recording is kept" % clean)
     return clean, ok
+
+
+def media_seconds(path):
+    """Length of a video file in seconds (ffprobe), or None."""
+    exe = shutil.which("ffprobe")
+    if not exe and shutil.which("ffmpeg"):
+        cand = os.path.join(os.path.dirname(shutil.which("ffmpeg")), "ffprobe.exe")
+        exe = cand if os.path.isfile(cand) else None
+    if not exe:
+        return None
+    try:
+        r = subprocess.run([exe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path],
+                           capture_output=True, text=True, timeout=60, creationflags=0x08000000)
+        return float(r.stdout.strip())
+    except Exception:
+        return None
+
+
+def drop_camera(camera, clean):
+    """Stop Recording of a pure gameplay recording (started hidden by auto_intro_outro.lua): delete OBS's camera
+    copy, but only when the clean file is there and runs as long as the recording. Never loses gameplay."""
+    log("pure stop: camera copy %s, clean file %s" % (camera, clean))
+    if not camera or not os.path.isfile(camera):
+        log("pure stop: no camera copy to delete")
+        return
+    if not clean or not os.path.isfile(clean):
+        log("pure stop: clean file missing - camera copy KEPT")
+        return
+    if abs(os.path.getctime(clean) - os.path.getctime(camera)) > 120:     # Windows: creation time
+        log("pure stop: the clean file is from another recording - camera copy KEPT")
+        return
+    time.sleep(3)                                # both files are finished a moment after Stop
+    ok, why = False, "could not read the files"
+    if not (shutil.which("ffprobe") or shutil.which("ffmpeg")):
+        # no ffprobe on this PC: the clean file must be big and written until the end
+        ok = size_of(clean) > 20 * 1024 * 1024 and abs(os.path.getmtime(clean) - os.path.getmtime(camera)) < 60
+        why = "no ffprobe: clean file %d MB, written until the end: %s" % (size_of(clean) // 1048576, ok)
+    else:
+        for _ in range(15):                       # up to ~30 s for the files to be finished
+            cd, kd = media_seconds(camera), media_seconds(clean)
+            if cd is not None and kd is not None:
+                ok, why = kd >= cd - 15, "clean %.0f s, camera copy %.0f s" % (kd, cd)
+                if ok:
+                    break
+            time.sleep(2)
+    if not ok:
+        log("pure stop: camera copy KEPT (%s)" % why)
+        return
+    for _ in range(40):
+        try:
+            os.remove(camera)
+            log("pure stop: deleted the camera copy (%s)" % why)
+            return
+        except OSError:
+            time.sleep(0.5)
+    log("pure stop: could not delete the camera copy %s (still in use?)" % camera)
 
 
 def record_camera(t0, progress):
@@ -421,6 +476,62 @@ def fullscreen_app_in_front():
         return False
 
 
+def popup_spot(W, H):
+    """Top-left corner for a W x H popup: centred on the screen that OBS's window is on. That screen is free
+    to look at: the main screen shows the game (or the PS5 through the capture card's HDMI), and a popup
+    there would sit over the game and be filmed by Display Capture. One screen: that one."""
+    try:
+        import ctypes.wintypes as wt
+        u, k = ctypes.windll.user32, ctypes.windll.kernel32
+        found = []
+
+        def exe(pid):
+            h = k.OpenProcess(0x1000, False, pid)               # PROCESS_QUERY_LIMITED_INFORMATION
+            if not h:
+                return ""
+            try:
+                buf, n = ctypes.create_unicode_buffer(1024), wt.DWORD(1024)
+                return buf.value if k.QueryFullProcessImageNameW(h, 0, buf, ctypes.byref(n)) else ""
+            finally:
+                k.CloseHandle(h)
+
+        def cb(h, _):
+            if u.IsWindowVisible(h) and not u.IsIconic(h):
+                t = ctypes.create_unicode_buffer(256)
+                u.GetWindowTextW(h, t, 256)
+                if t.value.startswith("OBS "):
+                    pid = wt.DWORD()
+                    u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+                    if exe(pid.value).lower().endswith("obs64.exe"):
+                        found.append(h)
+                        return False
+            return True
+
+        u.EnumWindows(ctypes.WINFUNCTYPE(wt.BOOL, wt.HWND, wt.LPARAM)(cb), 0)
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wt.DWORD), ("rcMonitor", wt.RECT), ("rcWork", wt.RECT), ("dwFlags", wt.DWORD)]
+        mi = MONITORINFO()
+        mi.cbSize = ctypes.sizeof(MONITORINFO)
+        u.MonitorFromWindow.restype = wt.HMONITOR
+        u.MonitorFromPoint.restype = wt.HMONITOR
+        mon = u.MonitorFromWindow(found[0], 2) if found else u.MonitorFromPoint(wt.POINT(0, 0), 1)
+        if u.GetMonitorInfoW(mon, ctypes.byref(mi)):
+            r = mi.rcWork
+            return r.left + max(0, (r.right - r.left - W) // 2), r.top + max(0, (r.bottom - r.top - H) // 3)
+    except Exception as e:
+        log("popup_spot: %s" % e)
+    return None
+
+
+def place(root, W, H):
+    spot = popup_spot(W, H)
+    if spot is None:
+        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+        spot = ((sw - W) // 2, (sh - H) // 3)
+    root.geometry("%dx%d+%d+%d" % (W, H, spot[0], spot[1]))      # "+-1080" = left of the main screen: fine
+
+
 def bring_up(root, game_in_front):
     root.lift()
     if not game_in_front:          # over OBS / the desktop: take the focus so the keys work
@@ -450,8 +561,7 @@ def show_record(demo=False, auto=None):
     root.overrideredirect(True)
     root.attributes("-topmost", True)
     W, H = 700, 380
-    sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-    root.geometry("%dx%d+%d+%d" % (W, H, (sw - W) // 2, (sh - H) // 3))
+    place(root, W, H)
 
     card = tk.Frame(root, bg=BG)
     card.place(x=2, y=2, width=W - 4, height=H - 4)
@@ -620,8 +730,7 @@ def show(demo=False, auto=None):
     root.overrideredirect(True)
     root.attributes("-topmost", True)
     W, H = 720, 410
-    sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-    root.geometry("%dx%d+%d+%d" % (W, H, (sw - W) // 2, (sh - H) // 3))
+    place(root, W, H)
 
     card = tk.Frame(root, bg=BG)
     card.place(x=2, y=2, width=W - 4, height=H - 4)
@@ -781,6 +890,10 @@ def main():
                   "| recording:", obs.call("GetRecordStatus").get("outputActive"))
         finally:
             obs.close()
+        return
+    if "--drop-camera" in args:                    # Stop Recording of a pure gameplay recording
+        arg = lambda k: args[args.index(k) + 1] if k in args and args.index(k) + 1 < len(args) else ""
+        drop_camera(arg("--drop-camera"), arg("--clean"))
         return
     record = "--record" in args
     # one question of each kind at a time

@@ -29,3 +29,7 @@ Prerequisites/
 CLAUDE.md
 MAIN-PC-STEPS.md
 START-HERE.txt
+
+# the installer window: last log, a Kick key on its way to OBS (deleted at once)
+install_last.log
+.stream_keys.tmp
