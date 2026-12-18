@@ -624,7 +624,7 @@
                 "css": "",
                 "reroute_audio": false
             },
-            "mixers": 255,
+            "mixers": 223,
             "sync": 0,
             "flags": 0,
             "volume": 1.0,
@@ -667,7 +667,7 @@
                 "css": "",
                 "reroute_audio": false
             },
-            "mixers": 255,
+            "mixers": 223,
             "sync": 0,
             "flags": 0,
             "volume": 1.0,
@@ -765,7 +765,7 @@
                 "device_id": "default",
                 "use_device_timing": false
             },
-            "mixers": 255,
+            "mixers": 223,
             "sync": 0,
             "flags": 0,
             "volume": 1.0,
@@ -869,7 +869,7 @@
                 "css": "",
                 "reroute_audio": false
             },
-            "mixers": 255,
+            "mixers": 223,
             "sync": 0,
             "flags": 0,
             "volume": 1.0,
@@ -918,6 +918,41 @@
             "push-to-talk": false,
             "push-to-talk-delay": 0,
             "hotkeys": {},
+            "deinterlace_mode": 0,
+            "deinterlace_field_order": 0,
+            "monitoring_type": 0,
+            "monitoring_enabled": false,
+            "private_settings": {}
+        },
+        {
+            "prev_ver": 553648131,
+            "name": "Game Sound Backup",
+            "uuid": "ab3c9cec-5224-4b50-a1d5-4c1219feb742",
+            "id": "wasapi_output_capture",
+            "versioned_id": "wasapi_output_capture",
+            "settings": {
+                "device_id": "default",
+                "use_device_timing": false
+            },
+            "mixers": 224,
+            "sync": 0,
+            "flags": 0,
+            "volume": 1.0,
+            "balance": 0.5,
+            "enabled": true,
+            "muted": false,
+            "push-to-mute": false,
+            "push-to-mute-delay": 0,
+            "push-to-talk": false,
+            "push-to-talk-delay": 0,
+            "hotkeys": {
+                "libobs.mute": [],
+                "libobs.unmute": [],
+                "libobs.monitor-on": [],
+                "libobs.monitor-off": [],
+                "libobs.push-to-mute": [],
+                "libobs.push-to-talk": []
+            },
             "deinterlace_mode": 0,
             "deinterlace_field_order": 0,
             "monitoring_type": 0,
@@ -2089,7 +2124,7 @@
             "id": "scene",
             "versioned_id": "scene",
             "settings": {
-                "id_counter": 2,
+                "id_counter": 3,
                 "custom_size": false,
                 "items": [
                     {
@@ -2201,6 +2236,61 @@
                             "duration": 0
                         },
                         "private_settings": {}
+                    },
+                    {
+                        "name": "Game Sound Backup",
+                        "source_uuid": "ab3c9cec-5224-4b50-a1d5-4c1219feb742",
+                        "visible": true,
+                        "locked": true,
+                        "rot": 0.0,
+                        "scale_ref": {
+                            "x": 2560.0,
+                            "y": 1440.0
+                        },
+                        "align": 5,
+                        "bounds_type": 0,
+                        "bounds_align": 0,
+                        "bounds_crop": false,
+                        "crop_left": 0,
+                        "crop_top": 0,
+                        "crop_right": 0,
+                        "crop_bottom": 0,
+                        "id": 3,
+                        "group_item_backup": false,
+                        "pos": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "pos_rel": {
+                            "x": -1.7777777910232544,
+                            "y": -1.0
+                        },
+                        "scale": {
+                            "x": 1.3333333333333333,
+                            "y": 1.3333333333333333
+                        },
+                        "scale_rel": {
+                            "x": 1.0,
+                            "y": 1.0
+                        },
+                        "bounds": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "bounds_rel": {
+                            "x": 0.0,
+                            "y": 0.0
+                        },
+                        "scale_filter": "disable",
+                        "blend_method": "default",
+                        "blend_type": "normal",
+                        "show_transition": {
+                            "duration": 0
+                        },
+                        "hide_transition": {
+                            "duration": 0
+                        },
+                        "private_settings": {}
                     }
                 ]
             },
@@ -2221,6 +2311,8 @@
                 "libobs.hide_scene_item.1": [],
                 "libobs.show_scene_item.2": [],
                 "libobs.hide_scene_item.2": [],
+                "libobs.show_scene_item.3": [],
+                "libobs.hide_scene_item.3": [],
                 "source_record.enable": [],
                 "source_record.disable": [],
                 "source_record.PauseRecording": [],
@@ -2306,8 +2398,8 @@
             "name": "Outro"
         }
     ],
-    "current_scene": "Game",
-    "current_program_scene": "Game",
+    "current_scene": "Outro",
+    "current_program_scene": "Outro",
     "canvases": [],
     "current_transition": "Cut",
     "transition_duration": 300,
@@ -2316,7 +2408,7 @@
     "saved_projectors": [],
     "preview_locked": false,
     "scaling_enabled": false,
-    "scaling_level": -16,
+    "scaling_level": -29,
     "scaling_off_x": 0.0,
     "scaling_off_y": 0.0,
     "virtual-camera": {

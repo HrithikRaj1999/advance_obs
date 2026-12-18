@@ -202,9 +202,55 @@ local function drop_camera_copy(path, clean)
     end
 end
 
+-- BACKUP SOUND FOR THE CLEAN FILE (PC Game, 2026-12-17). Source Record encodes the WHOLE mix of its track
+-- (6), so track 6 holds only Game Capture's own game sound (a 2nd copy = echo). When Game Capture has no
+-- game hooked (a game it can't hook, alt-tab, a settings change), that sound stops and the clean file would
+-- be silent. "Game Sound Backup" (PC sound, track 6 only, no filters) is then switched ON, and OFF again
+-- 2 s after the hook (Game Capture's sound needs ~2 s to start). Only a mute flag changes here.
+local GAME_CAPTURE, BACKUP_SOUND = "Game Capture", "Game Sound Backup"
+local BACKUP_DELAY_MS = 2000
+local hooked_since = nil
+local backup_tick = 0
+local warned_no_proc = false
+
+local function game_hooked()
+    local hooked = false
+    with_source(GAME_CAPTURE, function(gc)
+        local cd = obs.calldata_create()
+        if obs.proc_handler_call(obs.obs_source_get_proc_handler(gc), "get_hooked", cd) then
+            hooked = obs.calldata_bool(cd, "hooked")
+        elseif not warned_no_proc then
+            warned_no_proc = true
+            obs.script_log(obs.LOG_WARNING, "Clean sound: Game Capture can't report its hook (get_hooked) - backup PC sound stays on")
+        end
+        obs.calldata_destroy(cd)
+    end)
+    return hooked
+end
+
+local function watch_backup_sound()
+    backup_tick = backup_tick + 1
+    if backup_tick % 2 ~= 0 then return end                 -- every 500 ms
+    with_source(BACKUP_SOUND, function(fb)
+        if game_hooked() then
+            hooked_since = hooked_since or now_ms()
+        else
+            hooked_since = nil
+        end
+        local mute = hooked_since ~= nil and now_ms() - hooked_since >= BACKUP_DELAY_MS
+        if obs.obs_source_muted(fb) ~= mute then
+            obs.obs_source_set_muted(fb, mute)
+            obs.script_log(obs.LOG_INFO, mute and "Clean sound: Game Capture has the game - backup PC sound off"
+                or "Clean sound: Game Capture has no game - backup PC sound on")
+        end
+    end)
+end
+
 local function check()
     local streaming = obs.obs_frontend_streaming_active()
     local recording = obs.obs_frontend_recording_active()
+
+    watch_backup_sound()
 
     if recording and not was_recording then outro_played = false end
 

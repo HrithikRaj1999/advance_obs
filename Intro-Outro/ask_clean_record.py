@@ -477,9 +477,10 @@ def fullscreen_app_in_front():
 
 
 def popup_spot(W, H):
-    """Top-left corner for a W x H popup: centred on the screen that OBS's window is on. That screen is free
-    to look at: the main screen shows the game (or the PS5 through the capture card's HDMI), and a popup
-    there would sit over the game and be filmed by Display Capture. One screen: that one."""
+    """Top-left corner for a W x H popup, centred on a screen WITHOUT the game. The main (primary) screen shows
+    the game (or the PS5 through the capture card's HDMI): a popup there sits over the game, can knock a
+    full-screen game out of full screen, and is filmed by Display Capture. So: OBS's screen when that is not
+    the main one; else (OBS moved onto the main screen, 2026-12-17 20:49) another screen; one screen: that one."""
     try:
         import ctypes.wintypes as wt
         u, k = ctypes.windll.user32, ctypes.windll.kernel32
@@ -516,8 +517,26 @@ def popup_spot(W, H):
         u.MonitorFromWindow.restype = wt.HMONITOR
         u.MonitorFromPoint.restype = wt.HMONITOR
         mon = u.MonitorFromWindow(found[0], 2) if found else u.MonitorFromPoint(wt.POINT(0, 0), 1)
+        work = None
         if u.GetMonitorInfoW(mon, ctypes.byref(mi)):
-            r = mi.rcWork
+            work = mi.rcWork
+            if mi.dwFlags & 1:                                   # MONITORINFOF_PRIMARY = the game's screen
+                others = []
+
+                def mcb(hm, _dc, _rc, _lp):
+                    m2 = MONITORINFO()
+                    m2.cbSize = ctypes.sizeof(MONITORINFO)
+                    if u.GetMonitorInfoW(hm, ctypes.byref(m2)) and not m2.dwFlags & 1:
+                        r2 = m2.rcWork
+                        others.append(((r2.right - r2.left) * (r2.bottom - r2.top), r2.left, r2.top, r2.right, r2.bottom))
+                    return True
+                u.EnumDisplayMonitors(None, None, ctypes.WINFUNCTYPE(wt.BOOL, wt.HMONITOR, wt.HDC,
+                                                                     ctypes.POINTER(wt.RECT), wt.LPARAM)(mcb), 0)
+                if others:
+                    _, left, top, right, bottom = max(others)  # the biggest other screen
+                    work = wt.RECT(left, top, right, bottom)
+        if work is not None:
+            r = work
             return r.left + max(0, (r.right - r.left - W) // 2), r.top + max(0, (r.bottom - r.top - H) // 3)
     except Exception as e:
         log("popup_spot: %s" % e)
@@ -529,6 +548,7 @@ def place(root, W, H):
     if spot is None:
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
         spot = ((sw - W) // 2, (sh - H) // 3)
+    log("popup at x %d, y %d" % spot)
     root.geometry("%dx%d+%d+%d" % (W, H, spot[0], spot[1]))      # "+-1080" = left of the main screen: fine
 
 
