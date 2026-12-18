@@ -67,23 +67,38 @@ Everything is set up for you: both OBS profiles, all scenes, sources, filters, a
 
 ### Quick start
 
-1. **Download** this repo (green **Code** button → *Download ZIP*) and unzip it to a folder that can stay, e.g. `C:\advance_obs`. (Moved it later? Run the installer again.)
+1. **Get it** into a folder that can stay. In PowerShell (Start → type *PowerShell* → Enter):
+   ```powershell
+   winget install Git.Git
+   ```
+   Close PowerShell, open it again, then:
+   ```powershell
+   git clone https://github.com/HrithikRaj1999/advance_obs.git C:\advance_obs
+   ```
+   (No Git? Green **Code** button → *Download ZIP*, unzip to `C:\advance_obs`. That works too, it just can't update itself.)
+   Moved the folder later? Run the installer again.
 2. **Plug in** your capture card (for PS5) and webcam, so the installer finds them.
-3. **Double-click `Install.bat`**. Windows asks *"Do you want to allow this app to make changes to your device?"* → **Yes**. That one Yes runs the installer as **administrator**, so it never asks again (plugins, OBS-as-admin tasks, program installs).
+3. **Double-click `Install.bat`** (in File Explorer). Windows asks *"Do you want to allow this app to make changes to your device?"* → **Yes**. That one Yes runs the installer as **administrator**, so it never asks again.
    - *"Windows protected your PC"* (a file from the internet)? Click **More info → Run anyway**.
-4. **Tick what you want**, check the fields (most are filled in by themselves), click **Install**.
-5. Open OBS with the new desktop icon **"OBS - PS5"** or **"OBS - PC Game"** and do the 1-2 **last steps** the installer shows (below).
+4. **Wait** while the window does the chores by itself (the log at the bottom shows each one):
+   - **newest files**: a git clone gets the latest version from GitHub first
+   - **missing programs**: OBS Studio, Python, FFmpeg are installed one after the other (winget)
+5. **Tick what you want**, check the fields (most are filled in by themselves), click **Install**. The 2 OBS plugins are downloaded and installed then.
+6. Open OBS with the new desktop icon **"OBS - PS5"** or **"OBS - PC Game"** and do the 1-2 **last steps** the installer shows (below).
 
 ```mermaid
 flowchart LR
-    A[Double-click<br>Install.bat] --> B[Windows: allow?<br>Yes = admin]
-    B --> C[Installer window<br>checks this PC]
-    C --> D{Tick what<br>you want}
-    D --> E[Install]
-    E --> F[Desktop icons<br>OBS - PS5 / PC Game]
-    F --> G[Last steps:<br>YouTube Connect Account,<br>Kick key if empty]
-    G --> H[Go live]
+    A[git clone or<br>Download ZIP] --> B[Double-click<br>Install.bat]
+    B --> C[Windows: allow?<br>Yes = admin]
+    C --> D[Window gets newest files,<br>installs OBS / Python / FFmpeg]
+    D --> E{Tick what<br>you want}
+    E --> F[Install: plugins +<br>both setups]
+    F --> G[Desktop icons<br>OBS - PS5 / PC Game]
+    G --> H[Last steps:<br>YouTube Connect Account,<br>Kick key if empty]
+    H --> I[Go live]
 ```
+
+**Update later:** double-click `Install.bat` again. It gets the newest files from GitHub, then click **Install**: your YouTube login, keys and channels are kept.
 
 ### The installer window, tick by tick
 
@@ -91,7 +106,7 @@ flowchart LR
 
 | Section | Tick / field | What it does |
 |---|---|---|
-| **1. What this PC needs** | (no tick, it only checks) | OBS Studio 30+, Python 3.9+, FFmpeg, the 2 plugins, your graphics card (→ encoders: NVIDIA NVENC p7, AMD, Intel or CPU), administrator rights, is OBS open. Missing OBS / Python / FFmpeg → an **Install** button (runs `winget`). Missing plugin → **Plugin pages** (or put the zips in `Prerequisites\`). |
+| **1. What this PC needs** | (no tick, it only checks) | OBS Studio 33+, Python 3.9+, FFmpeg, the 2 plugins, your graphics card (→ encoders: NVIDIA NVENC p7, AMD, Intel or CPU), administrator rights, is OBS open. Missing OBS / Python / FFmpeg (or OBS older than 33) are **installed by themselves** when the window opens (`winget`, one after the other; each row also has its own button). Plugins say *downloads at Install*: the tested builds come from the authors' GitHub releases, checksum checked. |
 | **2. PS5 setup** | ☑ **Install the PS5 setup** | Profile + scenes "PS5": PS5 → capture card → this PC at **1920x1080 60 fps**, uncompressed, colour range Full, **no colour filters** (the PS5's original picture), PS5 game sound from the card. |
 | | Capture card + **Detect** | Found by itself. Green = the card and the mode it gets. **Red = no card found: Install is blocked** while PS5 is ticked. Plug the card into a blue USB 3 port on the back of the PC (no hub), turn the PS5 on, click **Detect**. Or untick PS5. |
 | | Mic (PS5) | The mic used in the PS5 setup (Game scene only). |
@@ -144,19 +159,19 @@ The scenes come from `obs-templates\collection_ps5.json` / `collection_pc.json`:
 
 **You don't have to update them by hand.** Every time OBS closes, `Live-Chat\chat_server.py` (started by OBS) runs `export_setup.py`, which copies your current PS5 / PC Game setup into those two files (only when something changed). Keys and logins are never in them. Commit + push the folder and the next PC gets exactly your setup. Off: `"auto_export": false` in `settings.json`. By hand: `py -3 -I export_setup.py`.
 
-### What you need (the installer checks it)
+### What you need (the installer gets it for you)
 
-| Needed | Why | Get it |
+| Needed | Why | How it gets there |
 |--------|-----|--------|
-| Windows 10 / 11 | | |
-| **OBS Studio 30+** (tested on 33.0.3) | the app | Install button in the window, or https://obsproject.com (no need to open it first) |
-| **Python 3.9+** | the popups, title sync, installer | Install button, or https://www.python.org/downloads/ (tick **"Add python.exe to PATH"**) |
-| **Source Record** plugin | clean gameplay files | https://obsproject.com/forum/resources/source-record.1285/ |
-| **Aitum Multistream** plugin | Kick next to YouTube | https://obsproject.com/forum/resources/aitum-multistream.1991/ |
-| FFmpeg (optional) | adds the Outro to recordings you stop by hand | Install button, or `winget install Gyan.FFmpeg` |
+| Windows 10 / 11 with `winget` (*App Installer*, built into Windows 11) | | |
+| **OBS Studio 33+** (tested on 33.0.3) | the app | installed / updated by the window (winget), or https://obsproject.com (no need to open it first) |
+| **Python 3.9+** | the popups, title sync, installer | installed by the window (winget), or https://www.python.org/downloads/ (tick **"Add python.exe to PATH"**) |
+| **Source Record** plugin 0.5.0 | clean gameplay files | downloaded at Install from [its GitHub release](https://github.com/exeldro/obs-source-record/releases/tag/0.5.0) (checksum checked). Page: https://obsproject.com/forum/resources/source-record.1285/ |
+| **Aitum Multistream** plugin 1.0.9 | Kick next to YouTube | downloaded at Install from [its GitHub release](https://github.com/Aitum/obs-aitum-multistream/releases/tag/1.0.9) (checksum checked). Page: https://obsproject.com/forum/resources/aitum-multistream.1991/ |
+| FFmpeg | adds the Outro to recordings you stop by hand | installed by the window (winget), or `winget install Gyan.FFmpeg` |
 | A capture card (PS5) | PS5 picture | any UVC card, e.g. a USB 3.0 MS2130 card or an Elgato 4K X |
 
-**Plugins offline:** put the two plugin zips (Windows "ProgramData" zips from the links above) in a folder named `Prerequisites` next to `Install.bat`. The installer installs them.
+**Offline / no download allowed:** put the two plugin zips (`source-record-…-windows-OBS33.zip`, `aitum-multistream-…-windows-programdata.zip` from the links above) in a folder named `Prerequisites` next to `Install.bat`. The installer uses them first. Already installed plugins are kept as they are.
 
 ### Console / automation
 

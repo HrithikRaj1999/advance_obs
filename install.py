@@ -43,7 +43,9 @@ Stream keys (optional): the environment variables AO_KICK_KEY / AO_YT_KEY, or --
 {"kick": "...", "youtube": "..."} (deleted after reading). They go only into OBS's own config files on
 this PC and are never printed. Empty = keep the key OBS has (or paste it in OBS later); YouTube without a
 key = Settings > Stream > Connect Account (recommended: Manage Broadcast + title sync work with it).
-Only the Python standard library is used. Nothing is downloaded.
+Only the Python standard library is used. The only download: a missing OBS plugin (Source Record, Aitum
+Multistream), the tested build from its author's GitHub release, SHA-256 checked (PLUGIN_FILES). A zip of it
+in Prerequisites\\ is used first (offline install).
 """
 import argparse, base64, datetime, glob, json, os, re, secrets, shutil, struct, subprocess, sys, urllib.parse, uuid
 
@@ -65,6 +67,19 @@ PLUGIN_PAGES = {
     "source-record": "https://obsproject.com/forum/resources/source-record.1285/",
     "aitum-multistream": "https://obsproject.com/forum/resources/aitum-multistream.1991/",
 }
+# A missing plugin is downloaded from its author's own GitHub release: the exact builds this setup was tested
+# with (OBS 33), saved in Prerequisites\ under the name below, SHA-256 checked before anything is unpacked.
+PLUGIN_FILES = {
+    "source-record": (
+        "https://github.com/exeldro/obs-source-record/releases/download/0.5.0/source-record-0.5.0-windows-OBS33.zip",
+        "76dace28442d8cbcd41635b2f9833ae26d16ee4886e49875728ae364f8436443",
+        "source-record-0.5.0-windows-OBS33.zip"),
+    "aitum-multistream": (
+        "https://github.com/Aitum/obs-aitum-multistream/releases/download/1.0.9/aitum-multistream-windows-programdata.zip",
+        "65e06cd8f6110c82f55daad82c792a2443cb74ea6c1a79ba7f48ed2a4df4ab60",
+        "aitum-multistream-1.0.9-windows-programdata.zip"),
+}
+OBS_PLUGIN_MAJOR = 33           # the plugin builds above are made for OBS 33
 KICK_SERVER = "rtmps://fa723fc1b171.global-contribute.live-video.net/"
 YT_SERVER = "rtmps://a.rtmps.youtube.com:443/live2"
 PLATFORMS = ("youtube", "kick")
@@ -300,6 +315,40 @@ def plugin_installed(name, obs_exe):
 def plugin_zip(name):
     zips = sorted(glob.glob(os.path.join(HERE, "Prerequisites", name + "*.zip")))
     return zips[-1] if zips else ""
+
+
+def download_plugin(name, url=None):
+    """A missing plugin: its tested build (PLUGIN_FILES) from the author's GitHub release into Prerequisites\\.
+    Kept only when the SHA-256 matches. Returns the zip's path, or '' (offline, blocked, changed file)."""
+    import hashlib, urllib.request
+    src, sha, fname = PLUGIN_FILES[name]
+    dest = os.path.join(HERE, "Prerequisites", fname)
+    part = dest + ".part"
+    try:
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        h, size = hashlib.sha256(), 0
+        req = urllib.request.Request(url or src, headers={"User-Agent": "advance-obs-installer"})
+        with urllib.request.urlopen(req, timeout=60) as r, open(part, "wb") as f:
+            while True:
+                b = r.read(1 << 16)
+                if not b:
+                    break
+                size += len(b)
+                if size > 64 << 20:
+                    raise ValueError("bigger than expected")
+                h.update(b)
+                f.write(b)
+        if h.hexdigest() != sha:
+            raise ValueError("the file's checksum does not match the tested build (damaged or changed)")
+        os.replace(part, dest)
+        return dest
+    except (OSError, ValueError) as e:          # urllib's URLError / HTTPError are OSErrors
+        warn("could not download plugin %s: %s" % (name, e))
+        try:
+            os.remove(part)
+        except OSError:
+            pass
+        return ""
 
 
 def install_plugin_zip(name, obs_exe):
@@ -804,8 +853,8 @@ def probe(a, old):
                 "configured": os.path.isdir(os.path.join(cfg, "basic")),
                 "has_setup": {k: os.path.isfile(os.path.join(cfg, "basic", "scenes", SETUPS[k]["dir"] + ".json"))
                               for k in ORDER}},
-        "plugins": {n: ("installed" if obs_exe and plugin_installed(n, obs_exe) else "zip" if plugin_zip(n) else "missing")
-                    for n in PLUGIN_PAGES},
+        "plugins": {n: ("installed" if obs_exe and plugin_installed(n, obs_exe) else "zip" if plugin_zip(n)
+                        else "download" if n in PLUGIN_FILES else "missing") for n in PLUGIN_PAGES},
         "plugin_pages": PLUGIN_PAGES,
         "ffmpeg": bool(shutil.which("ffmpeg") and shutil.which("ffprobe")),
         "gpus": gpus, "stream_encoder": stream_kind, "clean_encoder": clean_kind,
@@ -934,6 +983,10 @@ def main():
         warn("OBS %s is too old, 30 or newer is needed (winget upgrade OBSProject.OBSStudio)." % obs_ver)
         return 1
     ok("OBS Studio %s  (%s)" % (obs_ver or "?", obs_exe))
+    if major and major < OBS_PLUGIN_MAJOR:
+        warn("OBS %s: the plugins here are the OBS %d builds. Update OBS (winget upgrade OBSProject.OBSStudio), "
+             "then run this again." % (obs_ver, OBS_PLUGIN_MAJOR))
+        problems += 1
 
     cfg = a.obs_config or os.path.join(os.environ["APPDATA"], "obs-studio")
     # OBS 31+ keeps your own settings in user.ini, older OBS in global.ini
@@ -960,8 +1013,12 @@ def main():
         elif install_plugin_zip(name, obs_exe):
             ok("plugin %s installed from the Prerequisites folder" % name)
         else:
-            warn("plugin %s is missing (needed for %s). Install it: %s" % (name, need, PLUGIN_PAGES[name]))
-            problems += name == "source-record"
+            say("   downloading plugin %s (%s) from its GitHub release ..." % (name, PLUGIN_FILES[name][2]))
+            if download_plugin(name) and install_plugin_zip(name, obs_exe):
+                ok("plugin %s downloaded (checksum OK) and installed" % name)
+            else:
+                warn("plugin %s is missing (needed for %s). Install it: %s" % (name, need, PLUGIN_PAGES[name]))
+                problems += name == "source-record"
     if shutil.which("ffmpeg") and shutil.which("ffprobe"):
         ok("ffmpeg (adds the outro to recordings you stop by hand)")
     else:

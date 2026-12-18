@@ -14,13 +14,21 @@
   game sound, mic filters, volumes; YouTube 12000 kbps + Kick 8000 kbps (own encode, NVENC p7),
   recordings CQP 16 p7, clean gameplay on Intel QSV; the 2 popups, Stop = Outro first, Ctrl+Alt+O;
   OBS as administrator; desktop icons.
-  Also installs what is missing (OBS Studio, Python, FFmpeg) with winget, when you click its button.
+  Does the chores by itself:
+    - a git clone of GitHub: gets the newest files first (git pull --ff-only, never over local changes),
+      then starts again with them (-NoUpdate skips this)
+    - OBS Studio (33+), Python, FFmpeg missing: installed with winget as soon as the window opens, one after
+      the other (each row also has its own button)
+    - the 2 OBS plugins missing: install.py downloads the tested builds from their GitHub releases
+      (SHA-256 checked) when you click Install
   Everything is done by install.py (the engine); this window collects your choices and shows its output.
 
   Options:  -Silent           no window: take the saved / detected choices and install (log in the console)
             -TestConfig DIR   write to another OBS settings folder (a test; no admin tasks, no icons)
             -Screenshot FILE  build the window, save a picture of it, close (for checking the layout)
             -NoElevate        do not ask Windows for administrator rights (the window asks once by itself)
+            -NoUpdate         do not get the newest files from GitHub first
+            -NoAuto           do not install missing programs by themselves (their buttons still work)
             -Demo             sample names in the fields (for README pictures; use with -TestConfig)
 #>
 param(
@@ -28,6 +36,8 @@ param(
     [string]$TestConfig = '',
     [string]$Screenshot = '',
     [switch]$NoElevate,
+    [switch]$NoUpdate,
+    [switch]$NoAuto,
     [switch]$Demo
 )
 # 'Continue': in Windows PowerShell a native program writing to stderr would otherwise stop the script
@@ -60,13 +70,40 @@ function Test-Admin {
     return (New-Object Security.Principal.WindowsPrincipal($id)).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 }
 
+# ---- newest files first: in a git clone of GitHub, pull the latest version (fast-forward only: local changes
+# are never overwritten; no git, offline or a ZIP download = go on with the files here). New files came =
+# start this window again, so it runs the new code. Runs before the elevation: git as the user who owns the files.
+function Update-FromGitHub {
+    if (-not (Test-Path -LiteralPath (Join-Path $Here '.git'))) { return $false }
+    if (-not (Get-Command git.exe -ErrorAction SilentlyContinue)) { return $false }
+    $env:GIT_TERMINAL_PROMPT = '0'                       # never wait for a login
+    $safe = 'safe.directory=' + ($Here -replace '\\', '/')
+    try {
+        $before = [string](& git.exe -c $safe -C $Here rev-parse HEAD 2>$null)
+        & git.exe -c $safe -C $Here pull --ff-only --quiet 2>$null | Out-Null
+        if ($LASTEXITCODE -ne 0) { return $false }
+        $after = [string](& git.exe -c $safe -C $Here rev-parse HEAD 2>$null)
+        return [bool]($before -and $after -and $before -ne $after)
+    } catch { return $false }
+}
+if (-not $NoUpdate -and -not $Silent -and -not $TestConfig -and -not $Screenshot -and -not $Demo) {
+    if (Update-FromGitHub) {
+        $again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', $PSCommandPath, '-NoUpdate')
+        if ($NoElevate) { $again += '-NoElevate' }
+        if ($NoAuto) { $again += '-NoAuto' }
+        Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden -ArgumentList (Join-Args $again)
+        exit 0
+    }
+}
+
 # ---- one click = run as administrator: Windows asks once (Yes), then everything runs without more questions
 # (plugins into ProgramData, the "OBS as administrator" tasks, winget). "No" = go on without; Windows then
 # asks again for the OBS-as-administrator part only.
 if (-not $Silent -and -not $NoElevate -and -not $TestConfig -and -not $Screenshot -and -not (Test-Admin)) {
     try {
-        Start-Process -FilePath 'powershell.exe' -Verb RunAs -WindowStyle Hidden -ErrorAction Stop `
-            -ArgumentList (Join-Args @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', $PSCommandPath, '-NoElevate'))
+        $again = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-STA', '-File', $PSCommandPath, '-NoElevate', '-NoUpdate')
+        if ($NoAuto) { $again += '-NoAuto' }
+        Start-Process -FilePath 'powershell.exe' -Verb RunAs -WindowStyle Hidden -ErrorAction Stop -ArgumentList (Join-Args $again)
         exit 0
     } catch {}
 }
@@ -221,18 +258,26 @@ if ($Silent) {
             YouTubeChat = (OnOff $d.youtube_chat); KickChat = (OnOff $d.kick_chat); Default = $d.default_setup
             Capture = $d.capture; Webcam = $d.webcam; Mics = @{}; Admin = $true; Icons = $true }
     $procId = Start-Engine $py (Get-EngineArgs $c) '' '' ([bool]$p.sandbox)
+    function Read-Log {
+        # the engine keeps the log open while it writes: read it shared
+        if (-not (Test-Path -LiteralPath $LogFile)) { return '' }
+        try {
+            $fs = New-Object IO.FileStream($LogFile, 'Open', 'Read', 'ReadWrite')
+            try { return (New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)).ReadToEnd() } finally { $fs.Dispose() }
+        } catch { return '' }
+    }
     $pos = 0
     while ($true) {
         $alive = Test-ProcessAlive $procId
-        if (Test-Path -LiteralPath $LogFile) {
-            $all = [IO.File]::ReadAllText($LogFile)
-            if ($all.Length -gt $pos) { Write-Host -NoNewline $all.Substring($pos); $pos = $all.Length }
-        }
+        $all = Read-Log
+        if ($all.Length -gt $pos) { Write-Host -NoNewline $all.Substring($pos); $pos = $all.Length }
         if (-not $alive) { break }
         Start-Sleep -Milliseconds 300
     }
+    $all = Read-Log
+    if ($all.Length -gt $pos) { Write-Host -NoNewline $all.Substring($pos) }
     $rc = 1
-    if ((Test-Path -LiteralPath $LogFile) -and ([IO.File]::ReadAllText($LogFile) -match 'EXITCODE=(\d+)')) { $rc = [int]$Matches[1] }
+    if ($all -match 'EXITCODE=(\d+)') { $rc = [int]$Matches[1] }
     exit $rc
 }
 
@@ -501,6 +546,9 @@ $script:ProcId = 0
 $script:LogPos = 0
 $script:Busy = $false
 $script:Job = ''
+$script:Filled = $false
+$script:Auto = $false          # installing what is missing by itself (one winget after the other)
+$script:AutoTried = @{}
 
 function Write-Log([string]$Text) {
     $log.AppendText(($Text -replace "`r?`n", "`r`n"))
@@ -590,7 +638,8 @@ function Update-FromProbe([bool]$Fill) {
     if ($obsExe) {
         $ver = (Get-Item -LiteralPath $obsExe).VersionInfo.ProductVersion
         $major = 0; if ($ver -match '^(\d+)') { $major = [int]$Matches[1] }
-        if ($major -and $major -lt 30) { Set-Need 'obs' "$CROSS $ver is too old (30+ needed)" $C.Bad $wg; $need.obs.Button.Text = 'Update OBS' }
+        # 33+: the plugin builds and the encoder settings are OBS 33's
+        if ($major -and $major -lt 33) { Set-Need 'obs' "$CROSS $ver is too old (33+ needed)" $C.Bad $wg; $need.obs.Button.Text = 'Update OBS' }
         else { Set-Need 'obs' "$TICK OBS $ver" $C.Ok }
     } else { Set-Need 'obs' "$CROSS not installed" $C.Bad $wg }
     if ($script:Py) {
@@ -599,12 +648,15 @@ function Update-FromProbe([bool]$Fill) {
     } else { Set-Need 'python' "$CROSS not installed (needed)" $C.Bad $wg }
     if ($p) {
         if ($p.ffmpeg) { Set-Need 'ffmpeg' "$TICK found" $C.Ok } else { Set-Need 'ffmpeg' "$DOT not found (optional)" $C.Warn $wg }
-        $miss = @(); $txt = @()
+        $miss = @(); $txt = @(); $later = 0
         foreach ($n in @('source-record', 'aitum-multistream')) {
             $s = $p.plugins.$n
-            if ($s -eq 'installed') { $txt += "$n $TICK" } elseif ($s -eq 'zip') { $txt += "$n (installs from Prerequisites)" } else { $txt += "$n MISSING"; $miss += $n }
+            if ($s -eq 'installed') { $txt += "$n $TICK" }
+            elseif ($s -eq 'zip') { $txt += "$n (installs from Prerequisites)"; $later++ }
+            elseif ($s -eq 'download') { $txt += "$n (downloads at Install)"; $later++ }
+            else { $txt += "$n MISSING"; $miss += $n }
         }
-        Set-Need 'plugins' ($txt -join ', ') $(if ($miss.Count) { $C.Bad } else { $C.Ok }) ($miss.Count -gt 0)
+        Set-Need 'plugins' ($txt -join ', ') $(if ($miss.Count) { $C.Bad } elseif ($later) { $C.Warn } else { $C.Ok }) ($miss.Count -gt 0)
         $enc = @{ nvenc = 'NVIDIA NVENC p7'; amd = 'AMD AMF'; qsv = 'Intel Quick Sync'; x264 = 'CPU (x264)' }
         Set-Need 'gpu' ("$TICK " + ($p.gpus -join ' + ') + " -> stream/record " + $enc[$p.stream_encoder] +
                         ", clean gameplay " + $enc[$p.clean_encoder]) $C.Ok
@@ -648,6 +700,7 @@ function Update-FromProbe([bool]$Fill) {
         Set-ComboItems $cmb (@($ins) + $MIC_CAM + $MIC_DEF) $pick
     }
     if ($Fill) {
+        $script:Filled = $true
         $set = @($d.setups -split '[,\s]+')
         $cbPs5.Checked = $set -contains '2' -or $set -contains 'ps5'
         $cbPc.Checked = $true                     # PC Game: ticked by default
@@ -718,7 +771,8 @@ function Invoke-Look([bool]$Fill) {
     try {
         $script:Py = Find-Python
         $script:Probe = Invoke-Probe $script:Py
-        Update-FromProbe $Fill
+        # the fields are filled from the first look that has Python (it may come only after the auto-install)
+        Update-FromProbe ($Fill -or -not $script:Filled)
         $result.Text = ''
         if ($script:Py -and -not $script:Probe) { $result.Text = 'install.py could not check this PC (see the log)'; $result.ForeColor = $C.Bad }
     } finally { $form.Cursor = 'Default' }
@@ -739,6 +793,51 @@ function Start-Winget([string]$Id, [string]$Label) {
 foreach ($k in @('obs', 'python', 'ffmpeg')) {
     $b = $need[$k].Button
     $b.Add_Click({ param($s, $e) Start-Winget ([string]$s.Tag) ([string]$s.Text) })
+}
+
+# ---- the chores: what this PC is missing gets installed by itself when the window opens, one after the
+# other (each try once; Python first makes the other checks possible). The timer starts the next one.
+function Get-MissingApps {
+    $list = @()
+    if (-not (Find-Obs)) { $list += @{ Id = 'OBSProject.OBSStudio'; Label = 'OBS Studio' } }
+    elseif ($need.obs.Status.Text -like '*too old*' -and -not (Get-Process obs64 -ErrorAction SilentlyContinue)) {
+        $list += @{ Id = 'OBSProject.OBSStudio'; Label = 'OBS Studio (update)' }
+    }
+    if (-not $script:Py) { $list += @{ Id = 'Python.Python.3.12'; Label = 'Python 3' } }
+    elseif ($script:Probe -and -not $script:Probe.ffmpeg) { $list += @{ Id = 'Gyan.FFmpeg'; Label = 'FFmpeg' } }
+    $list | Where-Object { -not $script:AutoTried[$_.Id] }       # callers wrap it in @()
+}
+
+function Start-NextChore {
+    # $true = a winget install is running now
+    if (-not $script:Auto) { return $false }
+    $todo = @(Get-MissingApps)
+    if (-not $todo.Count) {
+        $script:Auto = $false
+        Write-Log "`n=== Programs done. Check the fields, then click Install.`n"
+        return $false
+    }
+    $n = $todo[0]
+    $script:AutoTried[$n.Id] = $true
+    Start-Winget $n.Id $n.Label
+    return [bool]$script:Busy
+}
+
+function Start-Chores {
+    if ($NoAuto -or $TestConfig -or $Screenshot) { return }
+    $todo = @(Get-MissingApps)
+    if (-not $todo.Count) { return }
+    if (-not (Test-Winget)) {
+        Write-Log ("`nMissing: " + (($todo | ForEach-Object { $_.Label }) -join ', ') + ". winget is not on this PC: " +
+                   "get 'App Installer' from the Microsoft Store, or install them by hand (obsproject.com, python.org), " +
+                   "then click Look again.`n")
+        return
+    }
+    Write-Log ("`nInstalling what this PC is missing, one after the other (winget): " +
+               (($todo | ForEach-Object { $_.Label }) -join ', ') + $(if (-not $script:Py) { ' (then FFmpeg, if missing)' }) +
+               ". Wait until it says done.`n")
+    $script:Auto = $true
+    [void](Start-NextChore)
 }
 $need.plugins.Button.Add_Click({
         foreach ($u in $script:Probe.plugin_pages.PSObject.Properties.Value) { Start-Process $u }
@@ -776,6 +875,7 @@ $timer.Add_Tick({
             Set-Busy $false
             Update-PathFromRegistry
             Invoke-Look $false
+            [void](Start-NextChore)          # the next missing program, if the window is doing the chores
             return
         }
         Remove-Item -LiteralPath $KeyFile -Force -ErrorAction SilentlyContinue
@@ -880,8 +980,9 @@ $form.Add_FormClosing({
     })
 
 $form.Add_Shown({
-        Write-Log "Tick what you want, check the fields, then click Install. Nothing changes before that.`n"
+        Write-Log "Tick what you want, check the fields, then click Install. Your OBS settings change only then.`n"
         Invoke-Look $true
+        Start-Chores
         if ($Demo) {
             $tbYt.Text = 'https://www.youtube.com/@YourName'; $tbYtName.Text = 'YourName'; $tbKick.Text = 'yourname'
             $tbInsta.Text = 'yourname'; $tbBrand.Text = 'YOUR CHANNEL'; $banner.Visible = $false

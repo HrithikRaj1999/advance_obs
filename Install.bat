@@ -1,6 +1,9 @@
 @echo off
 rem Advance OBS installer.
-rem   Double-click: the installer window (installer.ps1) - checks this PC, installs what is missing, sets up OBS.
+rem   Double-click: the installer window (installer.ps1). It does every chore by itself:
+rem     - a git clone: gets the newest files from GitHub first
+rem     - installs what is missing (OBS Studio, Python, FFmpeg) with winget
+rem     - at Install: downloads the 2 OBS plugins (tested builds, checksum checked), sets up OBS
 rem   With options (e.g. Install.bat --yes): the console installer (install.py, options in its header).
 rem Your old OBS files are backed up before anything is changed.
 cd /d "%~dp0"
