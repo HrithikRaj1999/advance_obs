@@ -9,7 +9,7 @@ Every setup gets the same features (Intro on start, Outro + auto stop, YouTube +
 "Stream + pure gameplay, or only stream?", "Camera + mic or pure gameplay?", Stop Streaming /
 Stop Recording play the Outro first, Live Chat dock (YouTube + Kick chat), Ctrl+Alt+O).
 The scenes come from obs-templates\\collection_ps5.json / collection_pc.json = an exact copy of a tuned,
-working PC (export_setup.py): round cam + ring, socials, Live Subs, game sound, mic filters, volumes.
+working PC (export_setup.py): square cam + border, socials, Live Subs, game sound, mic filters, volumes.
 
 The easy way: Install.bat (opens the installer window, installer.ps1). This file is the engine. Options:
   --setups ps5,pc         which setups (default: asks)
@@ -630,9 +630,9 @@ def build_collection(setup, paths, devices, clean_kind, stream_kind, canvas):
            "{{INTRO_VIDEO}}": paths["intro"].replace("\\", "/"), "{{OUTRO_VIDEO}}": paths["outro"].replace("\\", "/"),
            "{{CLEAN_DIR}}": paths["clean"].replace("\\", "/"),
            # on the stream (Game scene): "Live Subs" = YouTube subs + Kick followers, 2 lines in the top-right corner;
-           # round webcam + "Webcam Ring"; "Socials Row" = Instagram / YouTube / Kick logos + your name above the cam
+           # square webcam + "Webcam Ring" (its border); "Socials Row" = YouTube / Instagram / Kick logos + your name below the cam
            "{{LIVE_SUBS_URL}}": page_url("Live-Chat", "live_subs.html"),
-           "{{RING_URL}}": page_url("Overlays", "cam_ring.html"),
+           "{{RING_URL}}": page_url("Overlays", "cam_frame.html"),
            "{{SOCIALS_URL}}": page_url("Overlays", "socials.html", paths.get("socials")),
            "{{WEBCAM_ID}}": dshow_id(devices["webcam"], devices["ids"].get(devices["webcam"], "")),
            "{{CAPTURE_ID}}": dshow_id(devices["capture"], devices["ids"].get(devices["capture"], "")),
@@ -1074,7 +1074,7 @@ def main():
     use_yt, use_kick = "youtube" in stream_to, "kick" in stream_to
     yt_server = (a.youtube_server or dflt["youtube_server"]).strip()
     kick_server = (a.kick_server or dflt["kick_server"]).strip()
-    # names on the stream above the cam ("Socials Row"): only the platforms you use
+    # names on the stream below the cam ("Socials Row"): only the platforms you use
     socials = {"ig": insta, "yt": yt_name if use_yt else "", "kick": kick_ch if use_kick else ""}
     chat_all = {"on": True, "off": False}.get(a.live_chat or "")
     yt_chat = use_yt and ({"on": True, "off": False}.get(a.youtube_chat or "", chat_all)

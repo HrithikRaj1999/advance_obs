@@ -1,7 +1,7 @@
 <!doctype html>
-<!-- ADVANCE OBS - "Socials Row" ON THE STREAM: a Browser source in the Game scene, centred just above the round webcam.
-     Same name everywhere (case aside) -> ONE short line, centred:  [Instagram][YouTube][Kick] name
-     Different names (or ?full=1) -> one line, right-aligned:  [Instagram] ?ig=NAME   [YouTube] ?yt=NAME   [Kick] ?kick=NAME
+<!-- ADVANCE OBS - "Socials Row" ON THE STREAM: a Browser source in the Game scene, centred just below the webcam.
+     Same name everywhere (case aside) -> ONE short line, centred:  [YouTube][Instagram][Kick] name
+     Different names (or ?full=1) -> one line, right-aligned:  [YouTube] ?yt=NAME   [Instagram] ?ig=NAME   [Kick] ?kick=NAME
      ?stack=1 = one platform per line instead (logos under each other).
      A platform shows only when its name is given. With no name at all, your socials.png banner shows.
      Shrinks to fit the source. Needs no server.
@@ -36,6 +36,11 @@
 <body>
 <div id="wrap"><div id="box">
   <div class="line" id="png" hidden><img id="soc" alt=""></div>
+  <div class="line" id="yt" hidden>
+    <span class="ico"><svg width="36" height="25" viewBox="0 0 34 24"><rect width="34" height="24" rx="7" fill="#ff0033"/>
+      <path d="M13.5 6.5 23 12l-9.5 5.5z" fill="#fff"/></svg></span>
+    <span class="name"></span>
+  </div>
   <div class="line" id="ig" hidden>
     <span class="ico"><svg width="31" height="31" viewBox="0 0 24 24"><defs>
       <radialGradient id="igg" cx="28%" cy="105%" r="140%"><stop offset="0" stop-color="#fdf497"/><stop offset=".08" stop-color="#fdf497"/>
@@ -43,11 +48,6 @@
       <rect width="24" height="24" rx="6.5" fill="url(#igg)"/>
       <rect x="5" y="5" width="14" height="14" rx="4.2" fill="none" stroke="#fff" stroke-width="1.9"/>
       <circle cx="12" cy="12" r="3.3" fill="none" stroke="#fff" stroke-width="1.9"/><circle cx="16.4" cy="7.6" r="1.05" fill="#fff"/></svg></span>
-    <span class="name"></span>
-  </div>
-  <div class="line" id="yt" hidden>
-    <span class="ico"><svg width="36" height="25" viewBox="0 0 34 24"><rect width="34" height="24" rx="7" fill="#ff0033"/>
-      <path d="M13.5 6.5 23 12l-9.5 5.5z" fill="#fff"/></svg></span>
     <span class="name"></span>
   </div>
   <div class="line" id="kick" hidden>

@@ -25,12 +25,12 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
   - Pure gameplay = only the clean file is kept. If the clean file can't start (no picture), the camera recording carries on, so nothing is lost.
 - **Live Chat dock**: your **YouTube live chat on top, Kick chat below**, live inside OBS. The YouTube half finds your live broadcast by itself after Start Streaming. Each chat's header shows an **eye 👁 with how many people are watching right now** on that platform (updates every 10 s). Drag the bar between them to resize, or click ⇆ to put them side by side.
 - **Live Subs on the stream**: your **YouTube subscribers + Kick followers** (and Kick subs once you have any) in the **top-right corner**, two lines, updating live. A new sub / follower pops a green **+1**.
-- **Round face cam** with a colourful, slowly turning ring in the **top-left corner** (the same spot in PS5 and PC Game), and on the right side: the **Instagram, YouTube and Kick** logos + your name once (same name everywhere).
+- **Square face cam with curved corners** and a colourful, slowly turning border, flush in the **top-left corner** (the same in PS5 and PC Game), and right below it, centred: the **YouTube, Instagram and Kick** logos + your name once (same name everywhere).
 - **Stop Streaming / Stop Recording** (OBS's own buttons, nothing extra) → the Outro plays first → stream and recording stop by themselves, on every platform. **Ctrl + Alt + O** does the same. Press Stop again during the Outro to stop at once.
 - Stopped a recording by hand before the Outro? A copy with the Outro added is saved next to it (needs ffmpeg).
 - **Title sync** (optional): the moment you Start Streaming, your YouTube broadcast's title + #hashtags go to Kick (and Twitch) too, so all platforms go live with the same title. Change the title on YouTube while live and Kick follows within a minute.
 - Lag protection: Dynamic Bitrate, auto-reconnect (25 tries), and one shared encode for all platforms.
-- Layout: game full screen, a round camera in the top-left corner with a colourful ring, your socials (3 logos + your name) on the right side, and the live sub counts in the top-right corner. Scenes: **Intro, Game, Break, Outro**. The mic is only in the Game scene, so Intro / Outro / Break never carry your voice.
+- Layout: game full screen, a square camera with curved corners and a colourful border in the top-left corner, your socials (3 logos + your name) right below it, and the live sub counts in the top-right corner. Scenes: **Intro, Game, Break, Outro**. The mic is only in the Game scene, so Intro / Outro / Break never carry your voice.
 
 | Start Streaming | Start Recording |
 |---|---|
@@ -47,14 +47,14 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
 
 On the stream (Game scene):
 ┌──────────────────────────────────────────────────────────────────┐
-│  .-~~~~~~~-.                             ▶ 1,204 SUBSCRIBERS  +1 │   round cam + turning colour ring: top-left corner
-│ (   camera   )                               K 310 FOLLOWERS     │   "Live Subs": top-right corner
-│  `-._____.-´                                                     │
-│                                                                  │
+│╭─────────────╮                           ▶ 1,204 SUBSCRIBERS  +1 │   square cam, curved corners, turning colour border: top-left corner
+││             │                               K 310 FOLLOWERS     │   "Live Subs": top-right corner
+││   camera    │                                                   │
+│╰─────────────╯                                                   │
+│ ▶◎K yourname                                                     │   "Socials Row": 3 logos + 1 name
 │                               game                               │
 │                                                                  │
 │                                                                  │
-│                                              ◎▶K yourname        │   "Socials Row": 3 logos + 1 name
 │                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
@@ -63,7 +63,7 @@ On the stream (Game scene):
 
 ## Install in one click
 
-Everything is set up for you: both OBS profiles, all scenes, sources, filters, audio, encoders, the round cam, socials, sub counts, the popups, the Live Chat panel, OBS as administrator and desktop icons. You don't build any profile by hand.
+Everything is set up for you: both OBS profiles, all scenes, sources, filters, audio, encoders, the square cam, socials, sub counts, the popups, the Live Chat panel, OBS as administrator and desktop icons. You don't build any profile by hand.
 
 ### Quick start
 
@@ -126,7 +126,7 @@ flowchart LR
 | | ☑ Kick chat in the Live Chat panel | The Kick half of the Live Chat panel. |
 | **7. You on stream** | Channel name | Shown on the popups. |
 | | Instagram name *(optional)* | The name next to the Instagram logo on the stream. |
-| | Webcam | The round face cam (top left, turning colour ring). |
+| | Webcam | The square face cam (top left, curved corners, turning colour border). |
 | **8. Options** | OBS opens with | Which setup OBS starts in. |
 | | ☑ Run OBS as administrator | Needed when your games run as administrator (otherwise Game Capture shows black). The desktop icons then open OBS as admin with no prompt. |
 | | ☑ Desktop icons | "OBS - PS5" / "OBS - PC Game". |
@@ -142,7 +142,7 @@ Stream keys you type go only into OBS's own config files on this PC. They are ne
 | Stream | YouTube 12000 kbps + Kick 8000 kbps (own encode), 1080p | the same, rescaled to 1080p (Lanczos) |
 | Recording | NVENC CQP 16, preset p7 (or your GPU's best) | the same |
 | Clean gameplay file | the card's picture + PS5 sound, 320 kbps | the game only (Game Feed scene) + game sound, 320 kbps |
-| Scenes | Intro, Game, Break, Outro: round cam + ring, socials row, Live Subs, mic only in Game | the same |
+| Scenes | Intro, Game, Break, Outro: square cam + border, socials row, Live Subs, mic only in Game | the same |
 | Also | the 2 popups, Stop = Outro first, Ctrl+Alt+O, WebSocket, Live Chat panel, OBS above normal priority, no Windows audio ducking | the same |
 
 It backs up every OBS file it changes to `%APPDATA%\obs-studio\advance_obs_backups\<date>`. Run it again any time (new PC, moved folder, new capture card): your YouTube login and keys are kept.
@@ -315,7 +315,7 @@ How it works: create the broadcast as usual in OBS (*Manage Broadcast*) and clic
 - **Kick**: kick.com's own popout chat for `settings.json` → `kick_channel` (installer: `--kick-channel`).
 - **👁 Viewers** (in each chat's header): how many people watch right now, every 10 s while you stream. YouTube's number is YouTube's own exact "watching now". Kick's comes from Kick's API when `Kick-Sync\kick_app.json` is set up (title sync), otherwise from kick.com's channel page. A number that goes up flashes green, down flashes red. "–" = not live.
 - **Live Subs** (on the stream, not in the dock): a *Browser* source "Live Subs" in the top-right corner of the Game scene (`Live-Chat\live_subs.html`, 640 x 160, see-through, it reads the numbers from the same local server). Two lines: YouTube subscribers (YouTube's public number: exact under 1,000, rounded above, e.g. 1.2K), then Kick followers (+ Kick paid subs once you have any; needs `Kick-Sync\kick_app.json`). A new one pops a green **+1** for a few seconds. The block shrinks a little if the numbers grow past its box. Checked every 10-60 s while you stream, every 10 min otherwise. Move it like any source, or hide it with its eye. No login is used: Kick's API is asked with your Kick app's own id only, your Kick login is not touched.
-- **Round cam + Socials Row** (Game scene): the Webcam has two filters, *Circle Crop* (a centred square: crop 280 left / 280 right; to move the view sideways change Left/Right and keep the sum 560) and *Circle Mask* (`Overlays\cam_circle_mask.png`). The circle is 352 px. *Webcam Ring* (`Overlays\cam_ring.html`, 384 x 384) is the turning colour ring around it; the old rectangle *Webcam Border* is hidden. *Socials Row* (`Overlays\socials.html?ig=NAME&yt=NAME&kick=NAME`, 384 x 56 = the ring's width) sits centred just above the ring: when the names are the same (case aside) it shows the 3 logos + the name once, otherwise each logo with its own name (`&full=1` forces that, `&stack=1` = one per line); the installer takes the names from `settings.json` (`instagram`, `youtube_name`, `kick_channel`).
+- **Square cam + Socials Row** (Game scene, top-left corner): the Webcam has two filters, *Circle Crop* (a centred square: crop 280 left / 280 right; to move the view sideways change Left/Right and keep the sum 560) and *Circle Mask* (the curved corners, `Overlays\cam_square_mask.png`). The cam is 352 px. *Webcam Ring* (`Overlays\cam_frame.html`, 384 x 384) is the colour border around it, flush with the screen edges (`?r=36` = corner curve, `?w=8` = thickness); the old rectangle *Webcam Border* is hidden. Want the round look back? `cam_circle_mask.png` + `cam_ring.html` are still in `Overlays\`. *Socials Row* (`Overlays\socials.html?ig=NAME&yt=NAME&kick=NAME`, 364 x 56 = the border's width) sits centred just below the cam: when the names are the same (case aside) it shows the 3 logos + the name once, otherwise each logo with its own name (`&full=1` forces that, `&stack=1` = one per line); the installer takes the names from `settings.json` (`instagram`, `youtube_name`, `kick_channel`).
 - Reading the chat needs no login. To write, you must be signed in to YouTube / Kick inside OBS. If the chat's *Sign in* button doesn't work there, reply from the YouTube / Kick site or app.
 - Resize: drag the bar between the chats, or the dock's edge in OBS. ⇆ flips to side by side (YouTube | Kick). Both are remembered. After an update the open dock (and the Live Subs source) reloads itself.
 - Live Chat replaces the two docks OBS adds after *Connect Account*: the **YouTube Live Control Panel** and OBS's own YouTube **Chat**. The installer hides them. If they come back after you connect YouTube in a setup, close them with their **X**, or show them again from the *Docks* menu.
@@ -344,7 +344,7 @@ Live-Chat/
   live_subs.html              "Live Subs" on the stream: YouTube subscribers + Kick followers, top-right corner
   live_chat_dock.html         what the OBS dock opens: waits for the server, then shows the chat
 Kick-Sync/ Twitch-Sync/ Stream-Sync/   title sync
-Overlays/ Break-Screens/      your graphics; cam_ring.html (round cam border), cam_circle_mask.png, socials.html
+Overlays/ Break-Screens/      your graphics; cam_frame.html (square cam border), cam_square_mask.png, socials.html; cam_ring.html + cam_circle_mask.png (the older round look)
 docs/                         screenshots for this README
 ```
 

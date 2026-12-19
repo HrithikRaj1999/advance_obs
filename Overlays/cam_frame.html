@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- ADVANCE OBS - "Webcam Ring": the colourful border around the square webcam with curved corners (Game scene).
+     A Browser source, 384 x 384, in the top-left corner of the screen. The frame starts at the page's own top-left
+     corner, so it touches the screen edges, and is 20 px smaller than the source (room for the glow). The colours turn.
+     ?w=8 = border thickness in px, ?r=36 = how round the corners are, ?spin=0 = no turning, ?s=6 = seconds per turn.
+     The webcam's own corners come from cam_square_mask.png. Needs no server. (cam_ring.html = the older round ring.) -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Webcam Frame</title>
+<style>
+  html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
+  #glow { position:absolute; inset:0 20px 20px 0; filter:drop-shadow(0 0 4px rgba(255,255,255,.45)); }
+  #frame { position:absolute; inset:0; box-sizing:border-box; padding:var(--w); border-radius:var(--r); overflow:hidden;
+           -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+           -webkit-mask-composite:xor; mask-composite:exclude; }
+  #colour { position:absolute; inset:-25%; animation:spin var(--s) linear infinite;
+            background:conic-gradient(#ff2d95, #b44cff, #4f7cff, #22d3ee, #4ade80, #facc15, #fb923c, #ff2d95); }
+  @keyframes spin { to { transform:rotate(360deg); } }
+</style>
+</head>
+<body>
+<div id="glow"><div id="frame"><div id="colour"></div></div></div>
+<script>
+  const p = new URLSearchParams(location.search), st = document.documentElement.style;
+  st.setProperty("--w", (Number(p.get("w")) || 8) + "px");
+  st.setProperty("--r", (Number(p.get("r")) || 36) + "px");
+  st.setProperty("--s", (Number(p.get("s")) || 6) + "s");
+  if (p.get("spin") === "0") document.getElementById("colour").style.animation = "none";
+</script>
+</body>
+</html>

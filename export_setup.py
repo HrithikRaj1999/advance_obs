@@ -6,7 +6,7 @@ You don't have to run it: Live-Chat\\chat_server.py (started by OBS) runs it by 
 closes, so the templates always match your last OBS session. settings.json "auto_export": false = off.
 
 Reads %APPDATA%\\obs-studio\\basic\\scenes\\AO_PS5.json + AO_PC_Game.json (every source, filter, volume,
-position, the round cam, Live Subs, socials, game audio, mic chain, script settings) and writes
+position, the square cam, Live Subs, socials, game audio, mic chain, script settings) and writes
 obs-templates\\collection_ps5.json + collection_pc.json. install.py / installer.ps1 build from these.
 
 What is NOT copied (each PC fills its own):
@@ -116,7 +116,7 @@ def export(src_name, dst_name, names, problems):
         elif sid == "browser_source":
             url = cfg.get("url", "")
             for page, ph in (("live_subs.html", "{{LIVE_SUBS_URL}}"), ("socials.html", "{{SOCIALS_URL}}"),
-                             ("cam_ring.html", "{{RING_URL}}")):
+                             ("cam_frame.html", "{{RING_URL}}")):
                 if page in url:
                     cfg["url"] = ph
     txt = json.dumps(d, indent=4, ensure_ascii=False)

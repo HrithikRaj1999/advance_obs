@@ -113,7 +113,7 @@
                     "id": "mask_filter",
                     "versioned_id": "mask_filter_v2",
                     "settings": {
-                        "image_path": "{{ROOT}}/Overlays/cam_circle_mask.png",
+                        "image_path": "{{ROOT}}/Overlays/cam_square_mask.png",
                         "stretch": true,
                         "type": "mask_alpha_filter.effect"
                     },
@@ -304,7 +304,7 @@
             "settings": {
                 "is_local_file": false,
                 "url": "{{SOCIALS_URL}}",
-                "width": 384,
+                "width": 364,
                 "height": 56,
                 "shutdown": false,
                 "restart_when_active": false,
@@ -1008,12 +1008,12 @@
                         "id": 2,
                         "group_item_backup": false,
                         "pos": {
-                            "x": 26.0,
-                            "y": 26.0
+                            "x": 6.0,
+                            "y": 6.0
                         },
                         "pos_rel": {
-                            "x": -1.729629635810852,
-                            "y": -0.9518518447875977
+                            "x": -1.7666666666666666,
+                            "y": -0.9888888888888889
                         },
                         "scale": {
                             "x": 1.0,
@@ -1338,12 +1338,12 @@
                         "id": 11,
                         "group_item_backup": false,
                         "pos": {
-                            "x": 1526.0,
-                            "y": 638.0
+                            "x": 0.0,
+                            "y": 366.0
                         },
                         "pos_rel": {
-                            "x": 1.0481481552124023,
-                            "y": 0.1814814805984497
+                            "x": -1.7777777777777777,
+                            "y": -0.32222222222222224
                         },
                         "scale": {
                             "x": 1.0,
@@ -1393,12 +1393,12 @@
                         "id": 12,
                         "group_item_backup": false,
                         "pos": {
-                            "x": 10.0,
-                            "y": 10.0
+                            "x": 0.0,
+                            "y": 0.0
                         },
                         "pos_rel": {
-                            "x": -1.7592592239379883,
-                            "y": -0.9814814925193787
+                            "x": -1.7777777777777777,
+                            "y": -1.0
                         },
                         "scale": {
                             "x": 1.0,
