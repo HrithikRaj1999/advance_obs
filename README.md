@@ -25,12 +25,12 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
   - Pure gameplay = only the clean file is kept. If the clean file can't start (no picture), the camera recording carries on, so nothing is lost.
 - **Live Chat dock**: your **YouTube live chat on top, Kick chat below**, live inside OBS. The YouTube half finds your live broadcast by itself after Start Streaming. Each chat's header shows an **eye 👁 with how many people are watching right now** on that platform (updates every 10 s). Drag the bar between them to resize, or click ⇆ to put them side by side.
 - **Live Subs on the stream**: your **YouTube subscribers + Kick followers** (and Kick subs once you have any) in the **top-right corner**, two lines, updating live. A new sub / follower pops a green **+1**.
-- **Round face cam** with a colourful, slowly turning ring, and right above it, centred: the **Instagram, YouTube and Kick** logos + your name once (same name everywhere).
+- **Round face cam** with a colourful, slowly turning ring in the **top-left corner** (the same spot in PS5 and PC Game), and on the right side: the **Instagram, YouTube and Kick** logos + your name once (same name everywhere).
 - **Stop Streaming / Stop Recording** (OBS's own buttons, nothing extra) → the Outro plays first → stream and recording stop by themselves, on every platform. **Ctrl + Alt + O** does the same. Press Stop again during the Outro to stop at once.
 - Stopped a recording by hand before the Outro? A copy with the Outro added is saved next to it (needs ffmpeg).
 - **Title sync** (optional): the moment you Start Streaming, your YouTube broadcast's title + #hashtags go to Kick (and Twitch) too, so all platforms go live with the same title. Change the title on YouTube while live and Kick follows within a minute.
 - Lag protection: Dynamic Bitrate, auto-reconnect (25 tries), and one shared encode for all platforms.
-- Layout: game full screen, a round camera in the bottom-right corner with a colourful ring, your socials (3 logos + your name) centred above it, and the live sub counts in the top-right corner. Scenes: **Intro, Game, Break, Outro**. The mic is only in the Game scene, so Intro / Outro / Break never carry your voice.
+- Layout: game full screen, a round camera in the top-left corner with a colourful ring, your socials (3 logos + your name) on the right side, and the live sub counts in the top-right corner. Scenes: **Intro, Game, Break, Outro**. The mic is only in the Game scene, so Intro / Outro / Break never carry your voice.
 
 | Start Streaming | Start Recording |
 |---|---|
@@ -47,15 +47,15 @@ One main PC for both PS5 and PC games = install **2 + 3**, then pick the setup w
 
 On the stream (Game scene):
 ┌──────────────────────────────────────────────────────────────────┐
-│                                          ▶ 1,204 SUBSCRIBERS  +1 │   "Live Subs": top-right corner
-│                                              K 310 FOLLOWERS     │
+│  .-~~~~~~~-.                             ▶ 1,204 SUBSCRIBERS  +1 │   round cam + turning colour ring: top-left corner
+│ (   camera   )                               K 310 FOLLOWERS     │   "Live Subs": top-right corner
+│  `-._____.-´                                                     │
 │                                                                  │
 │                               game                               │
 │                                                                  │
 │                                                                  │
 │                                              ◎▶K yourname        │   "Socials Row": 3 logos + 1 name
-│                                              .-~~~~~~~-.         │   round cam + turning colour ring
-│                                             (   camera   )       │
+│                                                                  │
 └──────────────────────────────────────────────────────────────────┘
 ```
 
@@ -125,8 +125,8 @@ flowchart LR
 | | Stream key | From Kick: *Creator Dashboard → Settings → Stream URL & Key*. Empty = paste it in OBS later. |
 | | ☑ Kick chat in the Live Chat panel | The Kick half of the Live Chat panel. |
 | **7. You on stream** | Channel name | Shown on the popups. |
-| | Instagram name *(optional)* | The name under the Instagram logo above your cam. |
-| | Webcam | The round face cam (bottom right, turning colour ring). |
+| | Instagram name *(optional)* | The name next to the Instagram logo on the stream. |
+| | Webcam | The round face cam (top left, turning colour ring). |
 | **8. Options** | OBS opens with | Which setup OBS starts in. |
 | | ☑ Run OBS as administrator | Needed when your games run as administrator (otherwise Game Capture shows black). The desktop icons then open OBS as admin with no prompt. |
 | | ☑ Desktop icons | "OBS - PS5" / "OBS - PC Game". |
