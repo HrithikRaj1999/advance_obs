@@ -1,10 +1,11 @@
 <!doctype html>
-<!-- ADVANCE OBS - "Webcam Ring": the colourful border around the square webcam with curved corners (Game scene).
+<!-- ADVANCE OBS - "Webcam Ring": the neon border around the square webcam with curved corners (Game scene).
      A Browser source, 384 x 384, in the top-left corner of the screen. The frame starts at the page's own top-left
      corner, so it touches the screen edges, and is 20 px smaller than the source (room for the glow).
-     The colours race around the cam, with a bright streak running along the border and a glow in the same colours.
-     ?s=2.5 = seconds per turn (bigger = calmer)   ?w=8 = border thickness in px   ?r=36 = how round the corners are
-     ?shine=0 = no bright streak                   ?spin=0 = nothing moves
+     Its outer top-left corner is filled (square), so no bit of the game shows between the curve and the screen corner.
+     It is STILL: drawn once, nothing moves or flickers, and it costs nothing while you stream.
+     ?color=00f0ff = one neon colour instead of all of them   ?w=10 = border thickness in px
+     ?r=36 = how round the corners are                        ?glow=1 = how strong the glow is (0 = none)
      The webcam's own corners come from cam_square_mask.png. Needs no server. (cam_ring.html = the older round ring.) -->
 <html lang="en">
 <head>
@@ -12,32 +13,38 @@
 <title>Webcam Frame</title>
 <style>
   html, body { margin:0; height:100%; background:transparent; overflow:hidden; }
-  #box { position:absolute; inset:0 20px 20px 0; }
-  .frame { position:absolute; inset:0; box-sizing:border-box; padding:var(--w); border-radius:var(--r); overflow:hidden;
-           -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-           -webkit-mask-composite:xor; mask-composite:exclude; }
-  #glow { position:absolute; inset:0; filter:blur(6px) brightness(1.25); opacity:.9; }
-  .turn { position:absolute; inset:-25%; animation:spin var(--s) linear infinite; will-change:transform; }
-  .colour { background:conic-gradient(#ff2d95, #b44cff, #4f7cff, #22d3ee, #4ade80, #facc15, #fb923c, #ff2d95); }
-  .shine { animation-duration:calc(var(--s) * .6);
-           background:conic-gradient(transparent 0 68%, rgba(255,255,255,.35) 85%, #fff 96%, transparent 100%); }
-  .still .turn { animation:none; }
-  .noshine .shine { display:none; }
-  @keyframes spin { to { transform:rotate(360deg); } }
+  canvas { position:absolute; left:0; top:0; }
 </style>
 </head>
 <body>
-<div id="box">
-  <div id="glow"><div class="frame"><div class="turn colour"></div><div class="turn shine"></div></div></div>
-  <div class="frame"><div class="turn colour"></div><div class="turn shine"></div></div>
-</div>
+<canvas id="c"></canvas>
 <script>
-  const p = new URLSearchParams(location.search), st = document.documentElement.style;
-  st.setProperty("--w", (Number(p.get("w")) || 8) + "px");
-  st.setProperty("--r", (Number(p.get("r")) || 36) + "px");
-  st.setProperty("--s", (Number(p.get("s")) || 2.5) + "s");
-  document.body.classList.toggle("still", p.get("spin") === "0");
-  document.body.classList.toggle("noshine", p.get("shine") === "0");
+  const P = new URLSearchParams(location.search), num = (k, v) => (P.get(k) === null || isNaN(+P.get(k)) ? v : +P.get(k));
+  const W = num("w", 10), R = num("r", 36), GLOW = num("glow", 1), one = /^[0-9a-f]{6}$/i.test(P.get("color") || "") && "#" + P.get("color");
+  const NEON = [[0, "#ff00b8"], [.22, "#b400ff"], [.38, "#2a5bff"], [.52, "#00e5ff"], [.68, "#00ff7a"], [.82, "#f2ff00"], [.91, "#ff7a00"], [1, "#ff00b8"]];
+
+  function draw() {
+    const cv = document.getElementById("c"), g = cv.getContext("2d");
+    cv.width = innerWidth; cv.height = innerHeight;                      // also clears it
+    const w = cv.width - 20, h = cv.height - 20;
+    const ring = new Path2D();
+    ring.roundRect(0, 0, w, h, [0, R, R, R]);                            // outside: the screen corner is filled
+    ring.roundRect(W, W, w - 2 * W, h - 2 * W, Math.max(0, R - W));      // inside: all 4 corners curved
+    let paint = one;
+    if (!one) { paint = g.createConicGradient(-Math.PI / 2, w / 2, h / 2); NEON.forEach(([at, c]) => paint.addColorStop(at, c)); }
+    g.fillStyle = paint;
+    if (GLOW > 0) {
+      g.filter = "blur(7px)"; g.globalAlpha = Math.min(1, GLOW); g.fill(ring, "evenodd");
+      g.filter = "blur(3px)"; g.globalAlpha = Math.min(1, .8 * GLOW); g.fill(ring, "evenodd");
+      g.globalAlpha = 1; g.filter = "none";
+    }
+    g.fill(ring, "evenodd");
+    const tube = new Path2D();                                           // the bright middle of a neon tube
+    tube.roundRect(W / 2, W / 2, w - W, h - W, Math.max(0, R - W / 2));
+    g.filter = "blur(1px)"; g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = W * .26; g.stroke(tube); g.filter = "none";
+  }
+  draw();
+  addEventListener("resize", draw);
 </script>
 </body>
 </html>
